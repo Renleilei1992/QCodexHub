@@ -1,0 +1,152 @@
+#include "profiles.h"
+#include <QtTest>
+#include <QTemporaryDir>
+
+class CoreTests : public QObject {
+    Q_OBJECT
+    const Profile a{"A","First",{}}, b{"B","Second",{}}, c{"C","Third",{}};
+private slots:
+    void settings() {
+        QTemporaryDir dir;
+        auto file = dir.filePath("nested/settings.json");
+        Settings cfg;
+        cfg.profiles.append({"C","工作","/icons/3.png",false});
+        QVERIFY(cfg.save(file).isEmpty());
+        Settings copy;
+        QVERIFY(copy.load(file).isEmpty());
+        QCOMPARE(copy.profiles.size(),3);
+        QCOMPARE(copy.profiles.last().name,"工作");
+        QCOMPARE(copy.profiles.last().icon,"/icons/3.png");
+        QVERIFY(!copy.profiles.last().tray);
+        cfg.profiles.append(b);
+        QVERIFY(cfg.save(file).isEmpty());
+        QVERIFY(!copy.load(file).isEmpty());
+        QCOMPARE(copy.profiles.size(),3);
+        cfg.profiles.last().id="../";
+        QVERIFY(cfg.save(file).isEmpty());
+        QVERIFY(!copy.load(file).isEmpty());
+    }
+    void isolation() {
+        QTemporaryDir dir;
+        auto user=dir.filePath("目录 with spaces");
+        QProcessEnvironment env;
+        env.insert("CODEX_HOME","other");
+        env.insert("OPENAI_API_KEY","fake");
+        env.insert("CODEX_ELECTRON_USER_DATA_PATH","other");
+        env.insert("ELECTRON_RUN_AS_NODE","1");
+        env.insert("CHROME_USER_DATA_DIR","other");
+        env.insert("CHATGPT_HOME","other");
+#ifdef Q_OS_WIN
+        env.insert("APPDATA",QDir::toNativeSeparators(b.base(user)+"/Roaming"));
+        env.insert("LOCALAPPDATA",QDir::toNativeSeparators(b.base(user)+"/Local"));
+        env.insert("TEMP",QDir::toNativeSeparators(b.base(user)+"/Local/Temp"));
+#endif
+        env.insert("PATH","original");
+        const auto first=launchSpec(a,user,"app",env);
+        const auto second=launchSpec(b,user,"app",env);
+        QVERIFY(first.args.isEmpty());
+        QVERIFY(!first.env.contains("CODEX_HOME"));
+        QVERIFY(!first.env.contains("CODEX_ELECTRON_USER_DATA_PATH"));
+        QVERIFY(!first.env.contains("CHATGPT_HOME"));
+        QVERIFY(!second.env.contains("OPENAI_API_KEY"));
+        QVERIFY(!second.env.contains("ELECTRON_RUN_AS_NODE"));
+        QVERIFY(!second.env.contains("CHROME_USER_DATA_DIR"));
+#ifdef Q_OS_WIN
+        for (const auto &key : {"APPDATA","LOCALAPPDATA","TEMP"})
+            QVERIFY(!first.env.value(key).contains(".codex-profile-b"));
+        auto third=launchSpec(c,user,"app",env);
+        QCOMPARE(QDir::fromNativeSeparators(third.env.value("APPDATA")),c.base(user)+"/Roaming");
+        QCOMPARE(QDir::fromNativeSeparators(third.env.value("LOCALAPPDATA")),c.base(user)+"/Local");
+        env.insert("APPDATA","D:\\Redirected\\Roaming");
+        QCOMPARE(launchSpec(a,user,"app",env).env.value("APPDATA"),env.value("APPDATA"));
+#endif
+        QCOMPARE(second.env.value("PATH"),"original");
+        QCOMPARE(QDir::fromNativeSeparators(second.env.value("CODEX_HOME")),user+"/.codex-profile-b/home");
+        QCOMPARE(second.env.value("CODEX_SQLITE_HOME"),second.env.value("CODEX_HOME"));
+        QCOMPARE(second.args.size(),1);
+        QVERIFY(matches(b,user,second.args));
+        QVERIFY(!matches(a,user,second.args));
+        QVERIFY(!matches(c,user,second.args));
+        QCOMPARE(env.value("CODEX_HOME"),"other");
+    }
+    void recognition() {
+        const auto user=QDir::homePath();
+        const auto args=launchSpec(b,user,"app").args;
+        QVERIFY(!matches(a,user,{"--type=renderer"}));
+        QVERIFY(!matches(a,user,{"--user-data-dir="}));
+        QVERIFY(!matches(a,user,{"--open-skydive"}));
+        QVERIFY(!matches(b,user,args+args));
+        QVERIFY(matches(b,user,{"--user-data-dir",b.desktop(user)}));
+        Snapshot snap{{{10,{}},{11,args},{12,args+QStringList{"--type=gpu-process"}}},{}};
+        QCOMPARE(instancePid(snap,a,user),10);
+        QCOMPARE(instancePid(snap,b,user),11);
+        QCOMPARE(instancePid(snap,c,user),0);
+        snap.instances.append(Instance{22,args});
+        QCOMPARE(instancePid(snap,b,user),-1);
+        snap.error="no access";
+        QCOMPARE(instancePid(snap,a,user),-1);
+    }
+    void preserveData() {
+        QTemporaryDir dir;
+        const auto user=dir.path();
+        QVERIFY(prepareProfile(a,user).isEmpty());
+        QVERIFY(!QFileInfo::exists(a.home(user)));
+        QVERIFY(prepareProfile(b,user).isEmpty());
+        QFile config(b.home(user)+"/config.toml");
+        QVERIFY(config.open(QIODevice::Append));
+        config.write("# keep\n");
+        config.close();
+        QVERIFY(prepareProfile(b,user).isEmpty());
+        QVERIFY(config.open(QIODevice::ReadOnly));
+        QVERIFY(config.readAll().endsWith("# keep\n"));
+        config.close();
+        QVERIFY(config.open(QIODevice::Append));
+        config.write("sqlite_home = 'shared'\n");
+        config.close();
+        QVERIFY(!prepareProfile(b,user).isEmpty());
+        QVERIFY(QDir().mkpath(c.base(user)));
+        QVERIFY(!prepareProfile(c,user).isEmpty());
+        QVERIFY(!QFileInfo::exists(c.home(user)+"/config.toml"));
+    }
+    void rootSettings() {
+        QTemporaryDir dir;
+        const auto user=dir.path();
+        QVERIFY(prepareProfile(b,user).isEmpty());
+        QFile config(b.home(user)+"/config.toml");
+        const QByteArray keys="cli_auth_credentials_store = 'file' # local\r\n"
+                              "mcp_oauth_credentials_store = \"file\"\r\n";
+        auto check=[&](const QByteArray &content,bool ok){
+            QVERIFY(config.open(QIODevice::WriteOnly|QIODevice::Truncate));
+            QCOMPARE(config.write(content),content.size());
+            config.close();
+            QCOMPARE(prepareProfile(b,user).isEmpty(),ok);
+        };
+        check(keys+"[projects]\n",true);
+        check("[projects]\n"+keys,false);
+        check("note = '''\n"+keys+"'''\n",false);
+        check(keys+"\"sqlite_home\" = 'shared'\n",false);
+    }
+    void clientSupport() {
+        QTemporaryDir dir;
+#ifdef Q_OS_MACOS
+        const auto app=dir.filePath("Codex.app");
+        const auto resources=app+"/Contents/Resources";
+#else
+        const auto app=dir.filePath("ChatGPT.exe");
+        const auto resources=dir.filePath("resources");
+#endif
+        QVERIFY(!checkClient(app).isEmpty());
+        QVERIFY(QDir().mkpath(resources));
+        QFile archive(resources+"/app.asar");
+        QVERIFY(archive.open(QIODevice::WriteOnly));
+        archive.write("CODEX_HOME");
+        archive.close();
+        QVERIFY(!checkClient(app).isEmpty());
+        QVERIFY(archive.open(QIODevice::Append));
+        archive.write(" CODEX_ELECTRON_USER_DATA_PATH");
+        archive.close();
+        QVERIFY(checkClient(app).isEmpty());
+    }
+};
+QTEST_GUILESS_MAIN(CoreTests)
+#include "core_tests.moc"

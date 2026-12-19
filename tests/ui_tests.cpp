@@ -1,0 +1,179 @@
+#include "hub.h"
+#include "icons.h"
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QTemporaryDir>
+#include <QtTest>
+
+namespace {
+const Profile b{"B","Codex B",{}};
+QMutex guard;
+Snapshot processes;
+QList<QPair<qint64,Operation>> controls;
+int starts;
+
+void setProcesses(qint64 a, qint64 second) {
+    QMutexLocker lock(&guard);
+    processes={};
+    if (a) processes.instances.append(Instance{a,{}});
+    if (second) processes.instances.append(Instance{second,{"--user-data-dir="+b.desktop(QDir::homePath())}});
+}
+QPushButton *findButton(QWidget &parent,const QString &text) {
+    for (auto *button : parent.findChildren<QPushButton *>())
+        if (button->text()==text || button->accessibleName()==text) return button;
+    return nullptr;
+}
+void chooseMenu(QWidget &parent, const QString &name, const QString &action, bool confirm) {
+    auto *more=findButton(parent,name+" 更多操作");
+    QVERIFY(more);
+    QTimer::singleShot(0,[action,confirm]{
+        auto *menu=qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        menu->close();
+        for (auto *item : menu->actions()) {
+            if (item->text()!=action) continue;
+            QVERIFY(item->isEnabled());
+            QTimer::singleShot(0,[confirm]{
+                auto *box=qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                QVERIFY(box);
+                box->button(confirm ? QMessageBox::Yes : QMessageBox::Cancel)->click();
+            });
+            item->trigger();
+            return;
+        }
+        QFAIL("Missing menu entry");
+    });
+    more->click();
+}
+void preview(QWidget &widget,const QString &name) {
+    const auto dir=qEnvironmentVariable("QCODEXHUB_TEST_PREVIEW");
+    if (!dir.isEmpty()) QVERIFY(widget.grab().save(dir+"/"+name+".png"));
+}
+}
+
+QString Platform::executable() { return QCoreApplication::applicationFilePath(); }
+Snapshot Platform::scan(const QString &) {
+    QMutexLocker lock(&guard);
+    return processes;
+}
+QString Platform::launch(const Launch &spec) {
+    if (!spec.args.isEmpty()) return "Unexpected profile";
+    ++starts;
+    return {};
+}
+QString Platform::control(const QString &,qint64 pid,Operation op) {
+    controls.append({pid,op});
+    return {};
+}
+
+class UiTests : public QObject {
+    Q_OBJECT
+private slots:
+    void init() {
+        starts=0;
+        controls.clear();
+        setProcesses(101,202);
+    }
+    void profiles() {
+        QTemporaryDir temp;
+        const auto path=temp.filePath("profiles.json");
+        Hub hub(path,{});
+        hub.show();
+        QTRY_VERIFY(findButton(hub,"显示窗口"));
+        preview(hub,"overview");
+        auto *add=findButton(hub,"＋  添加实例");
+        QVERIFY(add);
+        QTimer::singleShot(0,[]{
+            auto *dialog=qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            auto *ids=dialog->findChild<QComboBox *>();
+            auto *name=dialog->findChild<QLineEdit *>();
+            auto *tray=dialog->findChild<QCheckBox *>();
+            auto *save=findButton(*dialog,"添加");
+            QVERIFY(ids && name && save && tray);
+            QCOMPARE(ids->currentText(),"C");
+            QCOMPARE(name->text(),"Codex C");
+            preview(*dialog,"editor");
+            ids->setCurrentIndex(1);
+            QCOMPARE(name->text(),"Codex D");
+            name->setText("  ");
+            QVERIFY(!save->isEnabled());
+            name->setText("工作");
+            tray->setChecked(false);
+            save->click();
+        });
+        add->click();
+        Settings saved;
+        QVERIFY(saved.load(path).isEmpty());
+        QCOMPARE(saved.profiles.size(),3);
+        QCOMPARE(saved.profiles.last().id,"D");
+        QCOMPARE(saved.profiles.last().name,"工作");
+        QVERIFY(!saved.profiles.last().tray);
+        QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+        chooseMenu(hub,"工作","从列表移除…",true);
+        QVERIFY(saved.load(path).isEmpty());
+        QCOMPARE(saved.profiles.size(),2);
+        QCOMPARE(starts,0);
+        QVERIFY(controls.isEmpty());
+    }
+    void icons() {
+        QTemporaryDir dir;
+        auto p=b;
+        const auto fallback=badge(p).pixmap(32,32).toImage();
+        QVERIFY(!fallback.isNull());
+        auto file=dir.filePath("图标.png");
+        QPixmap icon(32,32);
+        icon.fill(Qt::red);
+        QVERIFY(icon.save(file));
+        p.icon=file;
+        QCOMPARE(badge(p).pixmap(32,32).toImage().pixelColor(16,16),QColor(Qt::red));
+        p.icon=dir.filePath("missing.png");
+        QCOMPARE(badge(p).pixmap(32,32).toImage(),fallback);
+    }
+    void verifyTarget() {
+        QTemporaryDir temp;
+        Hub hub(temp.filePath("settings.json"),{});
+        hub.show();
+        auto *show=findButton(hub,"Codex B 启动或显示");
+        QVERIFY(show);
+        QTRY_VERIFY(show->isEnabled());
+        show->click();
+        QTRY_COMPARE(controls.size(),1);
+        QCOMPARE(controls.first().first,202);
+        QCOMPARE(controls.first().second,Operation::Show);
+        setProcesses(101,303);
+        show->click();
+        QTRY_VERIFY(hub.findChild<QLabel *>("notice")->isVisible());
+        QCOMPARE(controls.size(),1);
+        QCOMPARE(starts,0);
+    }
+    void restart() {
+        QTemporaryDir temp;
+        Hub hub(temp.filePath("settings.json"),{});
+        hub.show();
+        QTRY_VERIFY(findButton(hub,"显示窗口"));
+        chooseMenu(hub,"Codex A","退出实例…",false);
+        QVERIFY(controls.isEmpty());
+        chooseMenu(hub,"Codex A","重启实例…",true);
+        QTRY_COMPARE(controls.size(),1);
+        QCOMPARE(controls.first().first,101);
+        QCOMPARE(controls.first().second,Operation::Quit);
+        QCOMPARE(starts,0);
+        setProcesses(0,202);
+        hub.refresh();
+        QTRY_COMPARE(starts,1);
+        setProcesses(303,202);
+        hub.refresh();
+        QTRY_VERIFY(findButton(hub,"Codex A 启动或显示")->isEnabled());
+        QCOMPARE(starts,1);
+    }
+};
+QTEST_MAIN(UiTests)
+#include "ui_tests.moc"

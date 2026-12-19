@@ -1,0 +1,75 @@
+# QCodexHub
+
+用 Qt 6 和 C++17 编写的第三方 Codex 桌面多实例管理器。在同一台电脑上区分账号的本地数据目录，给每个实例单独的图标、状态和窗口菜单。
+
+Windows 版本使用 MSVC 2022 和 Qt 6.12 构建验证。macOS 版本使用 AppKit，仍需在 Mac 上验证构建和实际多开。
+
+## 使用
+
+1. 安装 Codex 桌面客户端。Windows 启动 `dist/bin/QCodexHub.exe`，保留同级 DLL、`qt.conf` 和 `dist/plugins`。macOS 构建产物为 `dist/QCodexHub.app`。
+2. 首次打开默认显示 A、B。已有实例会显示进程号，点击「显示窗口」可以切换，未运行时点击「启动」。首次启动新实例时在客户端内登录相应账号。
+3. 点击「配置」修改名称、切换托盘图标或选择 PNG、ICO、JPEG 图片。图标按原路径引用，文件失效时回退到字母图标。图标只在管理器和它创建的托盘菜单中生效。
+4. 点击「添加实例」选择尚未使用的字母。相同字母沿用原目录和登录状态。「从列表移除」保留数据和运行中的客户端，重新添加同一字母即可重新管理。默认实例 A 始终保留。
+
+Windows 单击托盘图标可显示或启动实例，右键打开菜单。macOS 使用菜单栏图标。启用了可用的托盘图标时，关窗会隐藏管理器。选择「退出管理器」会让 Codex 继续运行。客户端自己的托盘图标仍可能存在。
+
+## 数据位置
+
+| 实例 | Codex 数据 | 桌面端数据 |
+| --- | --- | --- |
+| A | `~/.codex` | 客户端默认目录 |
+| B | `~/.codex-profile-b/home` | `~/.codex-profile-b/desktop` |
+| C 到 Z | 按字母使用相同规则 | 按字母使用相同规则 |
+
+管理器在 Qt 的 `AppConfigLocation` 中保存 `profiles.json`，可从「管理器配置目录」打开。文件仅记录版本、字母、名称、图标路径和托盘开关。管理器不复制凭据、聊天或记忆。
+
+副实例通过进程级的 `CODEX_HOME`、`CODEX_SQLITE_HOME`、`CODEX_ELECTRON_USER_DATA_PATH` 和 `--user-data-dir` 指定独立目录。在 Windows 上还会分别指定 `APPDATA` 和 `LOCALAPPDATA`。这套方案依赖客户端对这些参数的支持，升级后应重新核对。管理器启动副实例前会检查客户端资源中是否包含相关标识，检查通过仅表示发现了标识。
+
+全新的副实例会在第一次启动时创建 `home/config.toml`，开头包含以下两项。
+
+```toml
+cli_auth_credentials_store = "file"
+mcp_oauth_credentials_store = "file"
+```
+
+已有目录需要保留可读的配置文件。管理器只检查上述顶层选项和数据库路径覆盖，不会改写已有配置。检查不通过时，请核对选项是否位于首个表头和多行字符串之前，是否指定了额外的 `sqlite_home`，以及目录是否为链接或 Windows 联接点。
+
+**隔离范围**  各实例仍使用同一操作系统用户的文件权限，能访问相同项目和其他可读目录。文件形式的凭据也受这些权限约束。请勿把实例数据目录提交到仓库。管理器无法隔离系统剪贴板、浏览器、云端同步或外部服务。
+
+## 进程识别与故障排查
+
+- Windows 自动定位当前用户安装的 OpenAI.Codex 包。macOS 查找 `/Applications/Codex.app` 和 `~/Applications/Codex.app`。自定义安装可在启动管理器前设置 `QCODEXHUB_APP`，指向桌面端的 `ChatGPT.exe`、`Codex.exe` 或 `Codex.app`。
+- 管理器按安装路径和启动参数匹配主进程。A 对应没有 `--user-data-dir` 的默认进程，B 到 Z 按完整目录匹配。其他启动器只修改环境变量时，管理器可能无法正确区分实例。
+- 若状态不确定、匹配到多个主进程，或操作前复查发现进程已变化，管理器会暂停或取消操作。Windows 通过 WMI 查询同一登录会话的进程，macOS 通过 NSWorkspace 和进程参数查询。
+- 退出和重启需要确认，可能中断进行中的任务。Windows 确认目标窗口获得焦点后请求 Ctrl+Q，macOS 请求应用正常退出。重启会等待旧进程退出，超时后取消，不会强杀进程。若客户端拒绝退出，请在相应窗口手动退出。
+- `QCodexHub --status [新文件路径]` 可只读检查状态。未提供路径时输出 JSON 到标准输出。Windows 图形程序建议指定未被占用的新文件名。正数表示进程号，0 表示未运行，-1 表示未确认。`error` 为查询或设置错误，`profileCheck` 为副实例兼容性提示。
+
+## 构建与测试
+
+需要 CMake 3.22+、Qt 6.5+（Widgets、Concurrent、Test）和支持 C++17 的编译器。可用 Qt Creator 打开 `CMakeLists.txt`，也可在配置好相应 Qt 工具链的终端中构建。
+
+### Windows
+
+在 VS 2022 x64 开发者 PowerShell 中运行，按本机安装位置调整 Qt 路径。
+
+```powershell
+$qt = "C:/Qt/6.12.0/msvc2022_64"
+$env:Path = "$qt/bin;C:/Qt/Tools/CMake_64/bin;$env:Path"
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$qt"
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+cmake --install build --config Release --prefix dist
+```
+
+### macOS
+
+使用 Xcode 命令行工具，将 Qt 的 `bin` 目录加入 PATH 后运行。
+
+```sh
+qt-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix dist
+```
+
+核心测试使用临时目录。界面测试使用模拟进程和离屏 Qt 平台，覆盖实例配置、图标、进程变更、取消退出和重启流程。它们不会控制本机正在运行的 Codex。
