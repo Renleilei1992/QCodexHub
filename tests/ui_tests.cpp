@@ -35,22 +35,26 @@ QPushButton *findButton(QWidget &parent,const QString &text) {
         if (button->text()==text || button->accessibleName()==text) return button;
     return nullptr;
 }
-void chooseMenu(QWidget &parent, const QString &name, const QString &action, bool confirm) {
+void chooseMenu(QWidget &parent, const QString &name, const QString &action,
+                const QString &expectedButton, bool confirm) {
     auto *more=findButton(parent,Hub::tr("More actions for %1").arg(name));
     QVERIFY(more);
-    QTimer::singleShot(0,[action,confirm]{
+    QTimer::singleShot(0,[action,expectedButton,confirm]{
         auto *menu=qobject_cast<QMenu *>(QApplication::activePopupWidget());
         QVERIFY(menu);
         menu->close();
         for (auto *item : menu->actions()) {
             if (item->text()!=action) continue;
             QVERIFY(item->isEnabled());
-            QTimer::singleShot(0,[confirm]{
+            QTimer::singleShot(0,[expectedButton,confirm]{
                 auto *box=qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
                 QVERIFY(box);
-                QCOMPARE(box->button(QMessageBox::Yes)->text(),box->windowTitle());
-                QCOMPARE(box->button(QMessageBox::Cancel)->text(),Hub::tr("Cancel"));
+                // macOS ignores QMessageBox window titles. Check the actual action.
+                const auto label=box->button(QMessageBox::Yes)->text();
+                const auto cancel=box->button(QMessageBox::Cancel)->text();
                 box->button(confirm ? QMessageBox::Yes : QMessageBox::Cancel)->click();
+                QCOMPARE(label,expectedButton);
+                QCOMPARE(cancel,Hub::tr("Cancel"));
             });
             item->trigger();
             return;
@@ -130,7 +134,7 @@ private slots:
         QCOMPARE(saved.profiles.last().name,"工作");
         QVERIFY(!saved.profiles.last().tray);
         QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
-        chooseMenu(hub,"工作","从列表移除…",true);
+        chooseMenu(hub,"工作","从列表移除…","移除实例",true);
         QVERIFY(saved.load(path).isEmpty());
         QCOMPARE(saved.profiles.size(),2);
         QCOMPARE(starts,0);
@@ -274,10 +278,13 @@ private slots:
             QTimer::singleShot(0,[&client,accept]{
                 auto *box=qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
                 QVERIFY(box);
-                QCOMPARE(box->windowTitle(),"继续");
-                QCOMPARE(box->defaultButton(),box->button(QMessageBox::Cancel));
-                if (accept) QVERIFY(client.change());
+                const auto label=box->button(QMessageBox::Yes)->text();
+                const auto safeDefault=box->defaultButton()==box->button(QMessageBox::Cancel);
+                const auto changed=!accept || client.change();
                 box->button(accept ? QMessageBox::Yes : QMessageBox::Cancel)->click();
+                QCOMPARE(label,"继续");
+                QVERIFY(safeDefault);
+                QVERIFY(changed);
             });
             open->click();
             if (!accept) QVERIFY(open->isEnabled());
@@ -292,9 +299,9 @@ private slots:
         Hub hub(temp.filePath("settings.json"),pairSettings,language);
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
-        chooseMenu(hub,"Codex A","退出实例…",false);
+        chooseMenu(hub,"Codex A","退出实例…","退出实例",false);
         QVERIFY(controls.isEmpty());
-        chooseMenu(hub,"Codex A","重启实例…",true);
+        chooseMenu(hub,"Codex A","重启实例…","重启实例",true);
         QTRY_COMPARE(controls.size(),1);
         QCOMPARE(controls.first().first,101);
         QCOMPARE(controls.first().second,Operation::Quit);
@@ -373,7 +380,7 @@ private slots:
             QVERIFY(entries.contains("Remove from list…"));
         });
         more->click();
-        chooseMenu(hub,"Codex B","Quit profile…",false);
+        chooseMenu(hub,"Codex B","Quit profile…","Quit profile",false);
         UiLanguage restored(preferences.filePath("ui.ini"));
         QCOMPARE(restored.preference(),"en");
         option("zh_CN")->trigger();

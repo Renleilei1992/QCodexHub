@@ -124,7 +124,8 @@ private slots:
         QCOMPARE(env.value("CODEX_HOME"),"other");
     }
     void recognition() {
-        const auto user=QDir::homePath();
+        QTemporaryDir temp;
+        const auto user=temp.path();
         const auto args=launchSpec(b,user,"app").args;
         QVERIFY(!matches(a,user,{"--type=renderer"}));
         QVERIFY(!matches(a,user,{"--user-data-dir="}));
@@ -193,22 +194,22 @@ private slots:
         QFile env(source+"/.env");
         QVERIFY(env.open(QIODevice::WriteOnly));
         env.write("export http_proxy='http://localhost:8080'\n"
-                  "HTTPS_PROXY=http://user:private@localhost:8080\n"
+                  "HTTPS_PROXY=http://user:DO_NOT_IMPORT_TEST_VALUE@localhost:8080\n"
                   "NO_PROXY=localhost,127.0.0.1,*.example.org\n"
-                  "ALL_PROXY=https://example.org?key=private\n"
-                  "OPENAI_API_KEY=private\nCODEX_HOME=private\n");
+                  "ALL_PROXY=https://example.org?key=DO_NOT_IMPORT_TEST_VALUE\n"
+                  "OPENAI_API_KEY=DO_NOT_IMPORT_TEST_VALUE\nCODEX_HOME=DO_NOT_IMPORT_TEST_VALUE\n");
         env.close();
         QFile config(source+"/config.toml");
         QVERIFY(config.open(QIODevice::WriteOnly));
         config.write("model='gpt-example'\nmodel_reasoning_effort='high'\npersonality='friendly'\n"
-                     "approval_policy='never'\nsandbox_mode='private'\n"
+                     "approval_policy='never'\nsandbox_mode='DO_NOT_IMPORT_TEST_VALUE'\n"
                      "[mcp_servers.example]\nurl='https://example.org/mcp'\n"
-                     "http_headers={Authorization='private'}\n"
-                     "[mcp_servers.unsafe]\nurl='https://example.org/mcp?auth=private'\n"
+                     "http_headers={Authorization='DO_NOT_IMPORT_TEST_VALUE'}\n"
+                     "[mcp_servers.unsafe]\nurl='https://example.org/mcp?auth=DO_NOT_IMPORT_TEST_VALUE'\n"
                      "[mcp_servers.missing]\ncommand='missing-test-tool-112233'\n"
                      "[mcp_servers.local]\ncommand='");
         config.write(dependency.binary.toUtf8());
-        config.write("'\nargs=['--token','private']\nenv={TOKEN='private'}\n");
+        config.write("'\nargs=['--token','DO_NOT_IMPORT_TEST_VALUE']\nenv={TOKEN='DO_NOT_IMPORT_TEST_VALUE'}\n");
         config.close();
         const auto seed=inspectDefaults(source);
         QCOMPARE(seed.network.count('\n'),2);
@@ -218,7 +219,7 @@ private slots:
         QVERIFY(seed.preferences.contains("gpt-example"));
         QVERIFY(!seed.preferences.contains("approval_policy"));
         QVERIFY(!seed.servers.contains("args"));
-        QVERIFY(!(seed.network+seed.preferences+seed.servers).contains("private"));
+        QVERIFY(!(seed.network+seed.preferences+seed.servers).contains("DO_NOT_IMPORT_TEST_VALUE"));
         QVERIFY(createProfile(b,user,seed).isEmpty());
         QVERIFY(prepareProfile(b,user).isEmpty());
         QFile local(b.home(user)+"/.env");
