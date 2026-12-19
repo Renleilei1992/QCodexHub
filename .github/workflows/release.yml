@@ -74,3 +74,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/* \
             --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "QCodexHub $GITHUB_REF_NAME" --notes-file notes.md
+      - name: Verify draft assets and compare the downloaded Windows ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/verify_draft.py
