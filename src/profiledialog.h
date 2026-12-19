@@ -13,11 +13,17 @@ public:
     ProfileDialog(const Settings &settings, Profile initial, const QString &home, QWidget *parent);
     Profile profile() const;
     FolderState selectedFolder() const { return state; }
+    ProfileSeed selectedDefaults() const;
 
 private:
     const Settings &settings;
     Profile draft;
     FolderState state=FolderState::Existing;
+    ProfileSeed defaults;
+    QWidget *copyOptions=nullptr;
+    QCheckBox *copyNetwork=nullptr;
+    QCheckBox *copyPreferences=nullptr;
+    QCheckBox *copyMcp=nullptr;
     QLineEdit *identifier;
     QLineEdit *name;
     QCheckBox *tray;

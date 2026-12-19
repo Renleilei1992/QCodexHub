@@ -99,6 +99,32 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, const QStri
     tray=new QCheckBox(tr("Show a separate tray icon"));
     tray->setChecked(draft.tray);
     form->addRow("",tray);
+    if (adding) {
+        defaults=inspectDefaults(Profile{"A",{}, {}}.home(home));
+        copyOptions=new QWidget;
+        auto options=new QVBoxLayout(copyOptions);
+        options->setContentsMargins(0,0,0,0);
+        options->setSpacing(7);
+        options->addWidget(new QLabel(tr("Copy from the default profile")));
+        copyNetwork=new QCheckBox(tr("Network proxies from .env (%1)").arg(defaults.network.count('\n')));
+        copyNetwork->setObjectName("copyNetwork");
+        copyNetwork->setEnabled(!defaults.network.isEmpty());
+        copyNetwork->setChecked(copyNetwork->isEnabled());
+        copyPreferences=new QCheckBox(tr("Model, reasoning, verbosity and personality"));
+        copyPreferences->setObjectName("copyPreferences");
+        copyPreferences->setEnabled(!defaults.preferences.isEmpty());
+        copyMcp=new QCheckBox(tr("Disabled MCP templates (%1 of %2)").arg(defaults.importableServers).arg(defaults.totalServers));
+        copyMcp->setObjectName("copyMcp");
+        copyMcp->setEnabled(!defaults.servers.isEmpty());
+        options->addWidget(copyNetwork);
+        options->addWidget(copyPreferences);
+        options->addWidget(copyMcp);
+        auto note=new QLabel(tr("Sign in separately. Review MCP commands and add missing arguments and credentials before enabling. No dependencies are installed."));
+        note->setObjectName("caption");
+        note->setWordWrap(true);
+        options->addWidget(note);
+        layout->addWidget(copyOptions);
+    }
     if (!adding) {
         auto path=new QLabel(draft.home("~"));
         path->setObjectName("caption");
@@ -166,6 +192,7 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, const QStri
 }
 
 void ProfileDialog::validate() {
+    if (copyOptions) copyOptions->setVisible(state==FolderState::New);
     auto error=settings.identifierError(identifier->text().trimmed().toUpper(),draft.id);
     if (state==FolderState::Unavailable) error=tr("This folder is incomplete, linked or has invalid settings. Choose another folder.");
     if (error.isEmpty() && name->text().trimmed().isEmpty()) error=tr("Enter a display name.");
@@ -176,7 +203,20 @@ void ProfileDialog::validate() {
         hint->style()->unpolish(hint);
         hint->style()->polish(hint);
     }
-    hint->setText(error.isEmpty() ? tr("Use 1–4 letters or digits. Renaming keeps the same data folder.") : error);
+    const auto guidance=copyOptions && state==FolderState::Existing ?
+        tr("Reconnect this folder without changing its settings or login.") :
+        tr("Use 1–4 letters or digits. Renaming keeps the same data folder.");
+    hint->setText(error.isEmpty() ? guidance : error);
+}
+
+ProfileSeed ProfileDialog::selectedDefaults() const {
+    ProfileSeed result;
+    if (state==FolderState::New && copyOptions) {
+        if (copyNetwork->isChecked()) result.network=defaults.network;
+        if (copyPreferences->isChecked()) result.preferences=defaults.preferences;
+        if (copyMcp->isChecked()) result.servers=defaults.servers;
+    }
+    return result;
 }
 
 void ProfileDialog::updateIcon() {

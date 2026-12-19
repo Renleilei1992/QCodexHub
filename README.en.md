@@ -33,6 +33,22 @@ The software is provided as is. Client updates can affect profile separation and
 
 Identifiers accept 1–4 ASCII letters or digits and must be unique after uppercasing. Display names accept up to 40 characters. The default name and badge follow the identifier until customized. PNG, ICO and JPEG icons are referenced by path. If the file becomes unavailable, the default badge returns.
 
+## Copying settings to a new profile
+
+Only new folders offer a one-time import from the default `~/.codex` directory. Renaming A does not change the source. Reconnecting an existing folder leaves its contents alone.
+
+| Option | Default | Scope |
+| --- | --- | --- |
+| Network proxies | Selected when available | Simple `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` assignments from `.env`. Duplicates, embedded credentials, queries and variable expansion are skipped. |
+| Preferences | Off | Recognized model names, reasoning effort, verbosity and personality. Model access can vary by account. |
+| MCP templates | Off | Available local executables or simple HTTPS endpoints. Only a limited single-package argument form for npx or uvx is retained. Every imported server has `enabled = false`. |
+
+When launching a secondary profile, the manager applies the supported proxy entries from its own `.env` to the client process. Skipping import leaves any system proxy in effect. Check that the selected network is approved for the new account.
+
+The MCP count shows eligible and total definitions. No commands run and no dependency is installed during detection. Review commands and endpoints, restore required arguments and credentials in the new profile, then enable each trusted server individually. Install missing programs, plugins and skills separately. They can contain executable code, account bindings or machine-specific paths.
+
+The import excludes login files, API key fields, inline MCP environment values and headers, project trust, sandbox and approval policies, conversations, caches and installed packages. Keep real profiles and environment files out of Git.
+
 ## Profile data
 
 | Directory key | Codex home | Desktop data |

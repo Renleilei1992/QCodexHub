@@ -166,7 +166,7 @@ Settings Settings::discover(const QString &user) {
     return result;
 }
 
-QString createProfile(const Profile &p,const QString &user) {
+QString createProfile(const Profile &p,const QString &user,const ProfileSeed &seed) {
     if (folderState(p,user)!=FolderState::New)
         return QCoreApplication::translate("Profiles","The data folder changed. Reopen Add profile and check your selection.");
     const auto failure=QCoreApplication::translate("Profiles","Could not create the configuration file.\n%1").arg(p.home(user)+"/config.toml");
@@ -174,12 +174,16 @@ QString createProfile(const Profile &p,const QString &user) {
     if (!staging.isValid()) return failure;
     for (const auto &name : subfolders())
         if (!QDir().mkdir(staging.filePath(name))) return failure;
+    const auto write=[&](const QString &name,const QByteArray &bytes) {
+        QFile file(staging.filePath("home/"+name));
+        return file.open(QIODevice::WriteOnly|QIODevice::NewOnly) &&
+               file.write(bytes)==bytes.size() && file.flush();
+    };
     const QByteArray initial="cli_auth_credentials_store = \"file\"\n"
                              "mcp_oauth_credentials_store = \"file\"\n";
-    QFile file(staging.filePath("home/config.toml"));
-    if (!file.open(QIODevice::WriteOnly|QIODevice::NewOnly) ||
-        file.write(initial)!=initial.size() || !file.flush()) return failure;
-    file.close();
+    if (!write("config.toml",initial+seed.preferences+seed.servers) ||
+        !validateProfileConfig(staging.filePath("home/config.toml")).isEmpty() ||
+        (!seed.network.isEmpty() && !write(".env",seed.network))) return failure;
     if (!QDir().rename(staging.path(),p.base(user))) return failure;
     staging.setAutoRemove(false);
     return {};
@@ -228,6 +232,7 @@ Launch launchSpec(const Profile &p, const QString &user, const QString &program,
     spec.env.insert("CODEX_HOME",home);
     spec.env.insert("CODEX_SQLITE_HOME",home);
     spec.env.insert("CODEX_ELECTRON_USER_DATA_PATH",data);
+    applyNetwork(p.home(user),spec.env);
 #ifdef Q_OS_WIN
     spec.env.insert("APPDATA",QDir::toNativeSeparators(p.base(user) + "/Roaming"));
     spec.env.insert("LOCALAPPDATA",QDir::toNativeSeparators(p.base(user) + "/Local"));

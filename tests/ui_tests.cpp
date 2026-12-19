@@ -2,6 +2,7 @@
 #include "client_fixture.h"
 #include "icons.h"
 #include "language.h"
+#include "profiledialog.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -134,6 +135,48 @@ private slots:
         QCOMPARE(saved.profiles.size(),2);
         QCOMPARE(starts,0);
         QVERIFY(controls.isEmpty());
+    }
+    void chooseImport() {
+        QTemporaryDir temp;
+        const auto home=temp.path();
+        const Settings defaults;
+        const auto primary=defaults.profiles.first().home(home);
+        QVERIFY(QDir().mkpath(primary));
+        QFile env(primary+"/.env");
+        QVERIFY(env.open(QIODevice::WriteOnly));
+        env.write("HTTP_PROXY=http://localhost:8080\n");
+        env.close();
+        QFile config(primary+"/config.toml");
+        QVERIFY(config.open(QIODevice::WriteOnly));
+        config.write("model='gpt-example'\n[mcp_servers.demo]\nurl='https://example.org/mcp'\n");
+        config.close();
+        QVERIFY(createProfile(b,home).isEmpty());
+        QVERIFY(QDir().mkpath(Profile{"C",{}, {}}.base(home)));
+        ProfileDialog dialog(defaults,{},home,nullptr);
+        dialog.show();
+        auto *folders=dialog.findChild<QComboBox *>();
+        auto *proxy=dialog.findChild<QCheckBox *>("copyNetwork");
+        auto *model=dialog.findChild<QCheckBox *>("copyPreferences");
+        auto *mcp=dialog.findChild<QCheckBox *>("copyMcp");
+        auto *save=findButton(dialog,"添加");
+        QVERIFY(folders && proxy && model && mcp && save);
+        QCOMPARE(dialog.profile().id,"D");
+        QVERIFY(proxy->isChecked() && !model->isChecked() && !mcp->isChecked());
+        QVERIFY(dialog.selectedDefaults().servers.isEmpty());
+        mcp->setChecked(true);
+        QVERIFY(!dialog.selectedDefaults().servers.isEmpty());
+        folders->setCurrentIndex(folders->findData("C"));
+        QVERIFY(!save->isEnabled());
+        folders->setCurrentIndex(folders->findData("B"));
+        QVERIFY(save->isEnabled() && !proxy->isVisible());
+        QVERIFY(dialog.selectedDefaults().network.isEmpty());
+        QVERIFY(dialog.selectedDefaults().servers.isEmpty());
+        folders->setCurrentIndex(folders->findData("D"));
+        QVERIFY(proxy->isVisible());
+        proxy->setChecked(false);
+        QVERIFY(dialog.selectedDefaults().network.isEmpty());
+        dialog.reject();
+        QVERIFY(!QFileInfo::exists(dialog.profile().base(home)));
     }
     void editProfile() {
         QTemporaryDir temp;

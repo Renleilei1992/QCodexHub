@@ -496,7 +496,7 @@ void Hub::edit(const Profile &profile) {
             return;
         }
         if (dialog.selectedFolder()==FolderState::New) {
-            const auto error=createProfile(p,home);
+            const auto error=createProfile(p,home,dialog.selectedDefaults());
             if (!error.isEmpty()) { report(error); return; }
         }
         next.profiles.append(p);

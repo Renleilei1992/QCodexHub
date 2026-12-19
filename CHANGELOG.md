@@ -6,6 +6,8 @@
 
 - Detect the existing default client as A and offer unused folders first when adding profiles.
   首次启动识别默认实例 A，添加实例时优先选择空闲目录。
+- Selectively copy proxy settings, preferences and disabled MCP templates into a new profile.
+  新建实例时可选择复制代理设置、基础偏好及默认禁用的 MCP 模板。
 
 - Manage personal and work profiles independently from one window and the system tray.
   在同一窗口和系统托盘中分别管理个人与工作实例。

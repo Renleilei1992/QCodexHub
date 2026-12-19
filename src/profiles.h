@@ -1,4 +1,5 @@
 #pragma once
+#include "profileconfig.h"
 #include <QList>
 #include <QProcessEnvironment>
 #include <QStringList>
@@ -48,7 +49,7 @@ enum class Operation { Show, Hide, Quit };
 enum class FolderState { New, Existing, Unavailable };
 
 FolderState folderState(const Profile &p,const QString &user);
-QString createProfile(const Profile &p,const QString &user);
+QString createProfile(const Profile &p,const QString &user,const ProfileSeed &seed={});
 QString prepareProfile(const Profile &p, const QString &user);
 QString checkClient(const QString &program, QString *stamp = nullptr);
 Launch launchSpec(const Profile &p, const QString &user, const QString &program,

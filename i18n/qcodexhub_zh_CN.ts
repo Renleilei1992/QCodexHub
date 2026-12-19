@@ -334,6 +334,26 @@ Your data and running client will be kept. Select folder %3 when adding the prof
         <translation>显示独立托盘图标</translation>
     </message>
     <message>
+        <source>Copy from the default profile</source>
+        <translation>从默认实例复制</translation>
+    </message>
+    <message>
+        <source>Network proxies from .env (%1)</source>
+        <translation>网络代理（.env 中的 %1 项）</translation>
+    </message>
+    <message>
+        <source>Model, reasoning, verbosity and personality</source>
+        <translation>模型、推理强度、回答详略和个性偏好</translation>
+    </message>
+    <message>
+        <source>Disabled MCP templates (%1 of %2)</source>
+        <translation>MCP 模板（可导入 %1 / %2，默认禁用）</translation>
+    </message>
+    <message>
+        <source>Sign in separately. Review MCP commands and add missing arguments and credentials before enabling. No dependencies are installed.</source>
+        <translation>请单独登录。启用 MCP 前请核对命令，补齐参数和凭据。不会自动安装依赖。</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation>添加</translation>
     </message>
@@ -368,6 +388,10 @@ Your data and running client will be kept. Select folder %3 when adding the prof
     <message>
         <source>Enter a display name.</source>
         <translation>请输入显示名称</translation>
+    </message>
+    <message>
+        <source>Reconnect this folder without changing its settings or login.</source>
+        <translation>将重新关联此目录，保留原有配置和登录状态。</translation>
     </message>
     <message>
         <source>Use 1–4 letters or digits. Renaming keeps the same data folder.</source>

@@ -183,6 +183,59 @@ private slots:
         check(keys+"[invalid\n",false);
         check(keys+"[projects]\nsqlite_home = 'example'\n",true);
     }
+    void copyDefaults() {
+        QTemporaryDir dir;
+        TestClient dependency;
+        QVERIFY(dependency.create());
+        const auto user=dir.path();
+        const auto source=a.home(user);
+        QVERIFY(QDir().mkpath(source));
+        QFile env(source+"/.env");
+        QVERIFY(env.open(QIODevice::WriteOnly));
+        env.write("export http_proxy='http://localhost:8080'\n"
+                  "HTTPS_PROXY=http://user:private@localhost:8080\n"
+                  "NO_PROXY=localhost,127.0.0.1,*.example.org\n"
+                  "ALL_PROXY=https://example.org?key=private\n"
+                  "OPENAI_API_KEY=private\nCODEX_HOME=private\n");
+        env.close();
+        QFile config(source+"/config.toml");
+        QVERIFY(config.open(QIODevice::WriteOnly));
+        config.write("model='gpt-example'\nmodel_reasoning_effort='high'\npersonality='friendly'\n"
+                     "approval_policy='never'\nsandbox_mode='private'\n"
+                     "[mcp_servers.example]\nurl='https://example.org/mcp'\n"
+                     "http_headers={Authorization='private'}\n"
+                     "[mcp_servers.unsafe]\nurl='https://example.org/mcp?auth=private'\n"
+                     "[mcp_servers.missing]\ncommand='missing-test-tool-112233'\n"
+                     "[mcp_servers.local]\ncommand='");
+        config.write(dependency.binary.toUtf8());
+        config.write("'\nargs=['--token','private']\nenv={TOKEN='private'}\n");
+        config.close();
+        const auto seed=inspectDefaults(source);
+        QCOMPARE(seed.network.count('\n'),2);
+        QCOMPARE(seed.totalServers,4);
+        QCOMPARE(seed.importableServers,2);
+        QCOMPARE(seed.servers.count("enabled = false"),2);
+        QVERIFY(seed.preferences.contains("gpt-example"));
+        QVERIFY(!seed.preferences.contains("approval_policy"));
+        QVERIFY(!seed.servers.contains("args"));
+        QVERIFY(!(seed.network+seed.preferences+seed.servers).contains("private"));
+        QVERIFY(createProfile(b,user,seed).isEmpty());
+        QVERIFY(prepareProfile(b,user).isEmpty());
+        QFile local(b.home(user)+"/.env");
+        QVERIFY(local.open(QIODevice::ReadOnly));
+        QCOMPARE(local.readAll(),seed.network);
+        const auto launch=launchSpec(b,user,"client",QProcessEnvironment{});
+        QCOMPARE(launch.env.value("HTTP_PROXY"),"http://localhost:8080");
+        QVERIFY(!launch.env.contains("OPENAI_API_KEY"));
+        QVERIFY(!launch.env.contains("HTTPS_PROXY"));
+        QVERIFY(!createProfile(b,user).isEmpty());
+        QVERIFY(createProfile(c,user).isEmpty());
+        QVERIFY(!QFileInfo::exists(c.home(user)+"/.env"));
+        QVERIFY(env.open(QIODevice::WriteOnly|QIODevice::Truncate));
+        env.write("HTTP_PROXY=http://localhost:8080\nhttp_proxy=http://localhost:8081\n");
+        env.close();
+        QVERIFY(inspectDefaults(source).network.isEmpty());
+    }
     void clientSupport() {
         TestClient client;
         QString stamp="previous";
