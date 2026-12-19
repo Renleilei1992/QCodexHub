@@ -38,7 +38,8 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Build
-        run: cmake --build build --config Release --parallel 2
+        shell: bash
+        run: bash scripts/ci-check.sh cmake --build build --config Release --parallel 2
       - name: Test
         shell: bash
         run: bash scripts/ci-check.sh ctest --test-dir build -C Release --output-on-failure --no-tests=error

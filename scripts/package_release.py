@@ -22,7 +22,8 @@ def target(stage):
         if magic != b"PE\0\0":
             raise ValueError("Invalid Windows image")
         arch = {0x8664: "x64", 0xAA64: "arm64"}[machine]
-        for required in ("bin/Qt6Core.dll", "bin/qt.conf", "plugins/platforms/qwindows.dll"):
+        for required in ("bin/Qt6Core.dll", "bin/Qt6Network.dll", "bin/qt.conf",
+                         "plugins/platforms/qwindows.dll", "plugins/tls/qschannelbackend.dll"):
             if not (stage / required).is_file():
                 raise ValueError(f"Missing dependency: {required}")
         for item in (stage / "bin").iterdir():
@@ -33,7 +34,8 @@ def target(stage):
     if sys.platform == "darwin":
         contents = stage / "QCodexHub.app/Contents"
         executable = contents / "MacOS/QCodexHub"
-        for required in ("Frameworks/QtCore.framework", "PlugIns/platforms/libqcocoa.dylib"):
+        for required in ("Frameworks/QtCore.framework", "Frameworks/QtNetwork.framework",
+                         "PlugIns/platforms/libqcocoa.dylib", "PlugIns/tls/libqsecuretransportbackend.dylib"):
             if not (contents / required).exists():
                 raise ValueError(f"Missing dependency: {required}")
         arches = subprocess.check_output(["lipo", "-archs", executable], text=True).split()

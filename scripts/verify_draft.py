@@ -22,15 +22,18 @@ def verify(repo, tag, folder):
         asset = assets[name]
         if asset["state"] != "uploaded" or not asset["size"] or asset["size"] != path.stat().st_size:
             raise RuntimeError(f"Incomplete upload of {name}")
+        if asset.get("digest") and asset["digest"] != "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest():
+            raise RuntimeError(f"Digest mismatch for {name}")
 
-    windows, = folder.glob(f"QCodexHub-{tag}-windows-*.zip")
-    asset_id = assets[windows.name]["id"]
-    downloaded = subprocess.check_output([
-        "gh", "api", "-H", "Accept: application/octet-stream", f"{endpoint}/assets/{asset_id}"])
-    if downloaded != windows.read_bytes():
-        raise RuntimeError("Downloaded Windows ZIP differs from the build")
-    print(f"::notice title=Draft verified::{len(assets)} assets, {windows.name}, "
-          f"{len(downloaded)} bytes, SHA-256 {hashlib.sha256(downloaded).hexdigest()}")
+    for platform in ("windows", "macos"):
+        package, = folder.glob(f"QCodexHub-{tag}-{platform}-*.zip")
+        asset_id = assets[package.name]["id"]
+        downloaded = subprocess.check_output([
+            "gh", "api", "-H", "Accept: application/octet-stream", f"{endpoint}/assets/{asset_id}"])
+        if downloaded != package.read_bytes():
+            raise RuntimeError(f"Downloaded {platform} ZIP differs from the build")
+        print(f"::notice title=Draft verified::{len(assets)} assets, {package.name}, "
+              f"{len(downloaded)} bytes, SHA-256 {hashlib.sha256(downloaded).hexdigest()}")
 
 
 if __name__ == "__main__":
