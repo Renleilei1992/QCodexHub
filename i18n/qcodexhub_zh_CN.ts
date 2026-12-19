@@ -116,6 +116,24 @@
         <translation>重启实例</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation>继续</translation>
+    </message>
+    <message>
+        <source>The desktop app may ignore separate data folders. Check the account and workspace in each window before using it.
+
+Continue with this client for this session?
+%1</source>
+        <translation>桌面客户端可能忽略独立数据目录设置。使用前请核对各窗口内的账号和工作区。
+
+本次运行期间是否继续使用此客户端？
+%1</translation>
+    </message>
+    <message>
+        <source>The desktop app changed. Check the installation and try again.</source>
+        <translation>桌面客户端已变更。请检查安装位置后重试。</translation>
+    </message>
+    <message>
         <source>Quit profile</source>
         <translation>退出实例</translation>
     </message>
@@ -375,12 +393,8 @@ Your data and running client will be kept. Select folder %3 when adding the prof
         <translation>无法创建设置目录</translation>
     </message>
     <message>
-        <source>Could not read the client&apos;s app.asar. Launch canceled.</source>
-        <translation>无法读取客户端的 app.asar，已取消多实例启动。</translation>
-    </message>
-    <message>
-        <source>Could not verify support for separate data folders. Launch canceled.</source>
-        <translation>无法确认客户端支持独立数据目录，已取消多实例启动。</translation>
+        <source>Check the desktop app installation or QCODEXHUB_APP. Launch canceled.</source>
+        <translation>请检查桌面客户端的安装位置或 QCODEXHUB_APP 设置。已取消启动。</translation>
     </message>
     <message>
         <source>Invalid profile path.</source>

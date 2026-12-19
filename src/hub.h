@@ -1,6 +1,7 @@
 #pragma once
 #include "profiles.h"
 #include <QWidget>
+#include <QDir>
 #include <QSystemTrayIcon>
 #include <QFutureWatcher>
 #include <QElapsedTimer>
@@ -15,7 +16,8 @@ class UiLanguage;
 class Hub : public QWidget {
     Q_OBJECT
 public:
-    Hub(const QString &settingsPath, Settings settings, UiLanguage &language);
+    Hub(const QString &settingsPath, Settings settings, UiLanguage &language,
+        const QString &home=QDir::homePath());
     void present();
     void refresh();
 protected:
@@ -32,6 +34,8 @@ private:
     struct Request { qint64 pid; Operation operation; bool restart; };
     struct Pending { qint64 pid; bool restart; qint64 deadline; };
     QString path, program;
+    const QString home;
+    QString confirmedClient;
     Settings settings;
     UiLanguage &language;
     QPushButton *languageButton;
@@ -63,6 +67,7 @@ private:
     bool busy(const Profile &p) const;
     void execute(const Profile &p, const Request &action);
     void start(const Profile &p);
+    QString checkLaunch(const Profile &p) const;
     bool confirm(const QString &title, const QString &message);
     void report(const QString &message);
     bool persist(Settings next);

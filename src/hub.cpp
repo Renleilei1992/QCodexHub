@@ -19,7 +19,6 @@
 #include <algorithm>
 
 namespace {
-const auto user = [] { return QDir::homePath(); };
 QPushButton *button(const QString &text, const QString &kind = {}) {
     auto b = new QPushButton(text);
     b->setObjectName(kind);
@@ -71,8 +70,8 @@ QLineEdit:focus, QComboBox:focus { border-color:#5363d4; }
 )";
 }
 
-Hub::Hub(const QString &settingsPath, Settings value, UiLanguage &uiLanguage)
-    : path(settingsPath),program(Platform::executable()),settings(std::move(value)),language(uiLanguage) {
+Hub::Hub(const QString &settingsPath, Settings value, UiLanguage &uiLanguage, const QString &userHome)
+    : path(settingsPath),program(Platform::executable()),home(userHome),settings(std::move(value)),language(uiLanguage) {
     setObjectName("hub");
     setStyleSheet(hubStyle);
     setWindowTitle("QCodexHub");
@@ -214,7 +213,7 @@ void Hub::report(const QString &message) {
 }
 
 qint64 Hub::pid(const Profile &p) const {
-    return instancePid(snapshot,p,user());
+    return instancePid(snapshot,p,home);
 }
 void Hub::refresh() {
     if (scanning) return;
@@ -306,7 +305,7 @@ void Hub::rebuild() {
         auto status=label({},"caption");
         info->addWidget(status);
         auto location=label({},"caption");
-        location->setToolTip(QDir::toNativeSeparators(p.home(user())));
+        location->setToolTip(QDir::toNativeSeparators(p.home(home)));
         info->addWidget(location);
         line->addLayout(info,1);
         auto open=button({});
@@ -375,6 +374,16 @@ void Hub::request(const Profile &p, Operation op, bool restart) {
                                   : tr("Quit %1 (profile %2, PID %3)?\nThis may interrupt active tasks.");
         if (!confirm(title,prompt.arg(p.name,p.identifier(),QString::number(id)))) return;
     }
+    if (!p.primary() && (!id || restart)) {
+        QString stamp;
+        const auto error=checkClient(program,&stamp);
+        if (!error.isEmpty()) { report(error); return; }
+        if (stamp!=confirmedClient) {
+            const auto message=tr("The desktop app may ignore separate data folders. Check the account and workspace in each window before using it.\n\nContinue with this client for this session?\n%1");
+            if (!confirm(tr("Continue"),message.arg(QDir::toNativeSeparators(program)))) return;
+            confirmedClient=stamp;
+        }
+    }
     notice->hide();
     queued.insert(p.id,{id,op,restart});
     refresh();
@@ -391,8 +400,7 @@ void Hub::execute(const Profile &p, const Request &action) {
         return;
     }
     if (action.restart && !p.primary()) {
-        auto error=checkClient(program);
-        if (error.isEmpty()) error=prepareProfile(p,user());
+        const auto error=checkLaunch(p);
         if (!error.isEmpty()) {
             report(tr("Could not restart %1. %2").arg(p.name,error));
             return;
@@ -404,10 +412,19 @@ void Hub::execute(const Profile &p, const Request &action) {
         pending.insert(p.id,{action.pid,action.restart,clock.elapsed()+20000});
 }
 
+QString Hub::checkLaunch(const Profile &p) const {
+    if (!p.primary()) {
+        QString stamp;
+        const auto error=checkClient(program,&stamp);
+        if (!error.isEmpty()) return error;
+        if (stamp!=confirmedClient) return tr("The desktop app changed. Check the installation and try again.");
+    }
+    return prepareProfile(p,home);
+}
+
 void Hub::start(const Profile &p) {
-    auto error=p.primary() ? QString{} : checkClient(program);
-    if (error.isEmpty()) error=prepareProfile(p,user());
-    if (error.isEmpty()) error=Platform::launch(launchSpec(p,user(),program));
+    auto error=checkLaunch(p);
+    if (error.isEmpty()) error=Platform::launch(launchSpec(p,home,program));
     if (error.isEmpty()) pending.insert(p.id,{0,false,clock.elapsed()+20000});
     else report(tr("Could not launch %1. %2").arg(p.name,error));
 }
@@ -432,8 +449,8 @@ void Hub::populate(QMenu *menu, const Profile &p, bool tray) {
         });
         action->setEnabled(QFileInfo::exists(file));
     };
-    open(tr("Open data folder"),p.home(user()));
-    open(tr("Open configuration file"),p.home(user())+"/config.toml");
+    open(tr("Open data folder"),p.home(home));
+    open(tr("Open configuration file"),p.home(home)+"/config.toml");
     if (tray) {
         menu->addAction(tr("Edit profile…"),this,[this,p]{present(); edit(p);});
         menu->addSeparator();

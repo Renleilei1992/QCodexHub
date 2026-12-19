@@ -1,4 +1,5 @@
 #include "hub.h"
+#include "client_fixture.h"
 #include "icons.h"
 #include "language.h"
 #include <QApplication>
@@ -19,6 +20,7 @@ QMutex guard;
 Snapshot processes;
 QList<QPair<qint64,Operation>> controls;
 int starts;
+QString clientPath;
 
 void setProcesses(qint64 a, qint64 second) {
     QMutexLocker lock(&guard);
@@ -61,7 +63,7 @@ void preview(QWidget &widget,const QString &name) {
 }
 }
 
-QString Platform::executable() { return QCoreApplication::applicationFilePath(); }
+QString Platform::executable() { return clientPath; }
 Snapshot Platform::scan(const QString &) {
     QMutexLocker lock(&guard);
     return processes;
@@ -84,6 +86,7 @@ private slots:
     void init() {
         QVERIFY(language.select("zh_CN"));
         starts=0;
+        clientPath.clear();
         controls.clear();
         setProcesses(101,202);
     }
@@ -210,6 +213,33 @@ private slots:
         QTRY_VERIFY(hub.findChild<QLabel *>("notice")->isVisible());
         QCOMPARE(controls.size(),1);
         QCOMPARE(starts,0);
+    }
+    void secondaryPreflight() {
+        TestClient client;
+        QVERIFY(client.create());
+        clientPath=client.path;
+        setProcesses(101,0);
+        Hub hub(client.dir.filePath("settings.json"),{},language,client.dir.path());
+        hub.show();
+        auto *open=findButton(hub,"Codex B 启动或显示");
+        QVERIFY(open);
+        QTRY_VERIFY(open->isEnabled());
+        for (bool accept : {false,true}) {
+            QTimer::singleShot(0,[&client,accept]{
+                auto *box=qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                QVERIFY(box);
+                QCOMPARE(box->windowTitle(),"继续");
+                QCOMPARE(box->defaultButton(),box->button(QMessageBox::Cancel));
+                if (accept) QVERIFY(client.change());
+                box->button(accept ? QMessageBox::Yes : QMessageBox::Cancel)->click();
+            });
+            open->click();
+            if (!accept) QVERIFY(open->isEnabled());
+        }
+        QTRY_VERIFY(hub.findChild<QLabel *>("notice")->text().contains("已变更"));
+        QVERIFY(!QFileInfo::exists(b.base(client.dir.path())));
+        QCOMPARE(starts,0);
+        QVERIFY(controls.isEmpty());
     }
     void restart() {
         QTemporaryDir temp;

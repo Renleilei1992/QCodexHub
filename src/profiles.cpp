@@ -1,6 +1,8 @@
 #include "profiles.h"
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
+#include <QSettings>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -96,22 +98,31 @@ QString Settings::save(const QString &path) const {
     return {};
 }
 
-QString checkClient(const QString &program) {
-    // Keep the existing launcher's compatibility check for secondary profiles.
-    // Presence of both names is a prerequisite, not proof of client behavior.
+QString checkClient(const QString &program, QString *stamp) {
+    // Only check the launch target. No static check proves profile separation.
+    if (stamp) stamp->clear();
+    const auto invalid=QCoreApplication::translate("Profiles","Check the desktop app installation or QCODEXHUB_APP. Launch canceled.");
+    if (!QDir::isAbsolutePath(program)) return invalid;
 #ifdef Q_OS_MACOS
-    QFile archive(program+"/Contents/Resources/app.asar");
+    if (!program.endsWith(".app") || !QFileInfo(program).isDir()) return invalid;
+    const auto plist=program+"/Contents/Info.plist";
+    if (!QFileInfo(plist).isFile()) return invalid;
+    const QSettings info(plist,QSettings::NativeFormat);
+    const auto name=info.value("CFBundleExecutable").toString();
+    if (name.isEmpty() || name.contains('/') || name=="." || name=="..") return invalid;
+    const QFileInfo binary(program+"/Contents/MacOS/"+name);
 #else
-    QFile archive(QFileInfo(program).absolutePath()+"/resources/app.asar");
+    const QFileInfo binary(program);
+    const auto name=binary.fileName().toLower();
+    if (name!="codex.exe" && name!="chatgpt.exe") return invalid;
 #endif
-    if (!archive.open(QIODevice::ReadOnly)) return QCoreApplication::translate("Profiles","Could not read the client's app.asar. Launch canceled.");
-    const auto size=archive.size();
-    const auto data=archive.map(0,size);
-    if (data) {
-        const QByteArrayView bytes(reinterpret_cast<const char *>(data),size);
-        if (bytes.contains("CODEX_HOME") && bytes.contains("CODEX_ELECTRON_USER_DATA_PATH")) return {};
-    }
-    return QCoreApplication::translate("Profiles","Could not verify support for separate data folders. Launch canceled.");
+    const auto path=binary.canonicalFilePath();
+    const auto modified=binary.lastModified();
+    if (path.isEmpty() || !binary.isFile() || !binary.isExecutable() ||
+        binary.size()<=0 || !modified.isValid()) return invalid;
+    // Session-local change detection. Never save or export this value.
+    if (stamp) *stamp=path+'|'+QString::number(binary.size())+'|'+QString::number(modified.toMSecsSinceEpoch());
+    return {};
 }
 
 QString prepareProfile(const Profile &p, const QString &user) {

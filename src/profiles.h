@@ -46,7 +46,7 @@ struct Snapshot {
 enum class Operation { Show, Hide, Quit };
 
 QString prepareProfile(const Profile &p, const QString &user);
-QString checkClient(const QString &program);
+QString checkClient(const QString &program, QString *stamp = nullptr);
 Launch launchSpec(const Profile &p, const QString &user, const QString &program,
                   QProcessEnvironment env = QProcessEnvironment::systemEnvironment());
 bool matches(const Profile &profile, const QString &user, const QStringList &args);

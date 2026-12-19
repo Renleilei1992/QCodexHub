@@ -36,7 +36,7 @@ int main(int argc,char **argv) {
             if (id<0) ambiguous=true;
         }
         const auto bytes=QJsonDocument(QJsonObject{{"profiles",profiles},{"error",error+snap.error},
-            {"profileCheck",program.isEmpty() ? QString{} : checkClient(program)}}).toJson();
+            {"profileCheck",checkClient(program)}}).toJson();
         const auto index = args.indexOf("--status");
         if (args.size() > index+1) {
             QFile out(args[index+1]);

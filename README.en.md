@@ -45,6 +45,8 @@ Renaming B to W1 keeps the B directory, credentials and running process. The man
 
 Secondary profiles use process-local `CODEX_HOME`, `CODEX_SQLITE_HOME`, `CODEX_ELECTRON_USER_DATA_PATH` and `--user-data-dir`. Windows also overrides `APPDATA` and `LOCALAPPDATA`. All clients share the OS user's file permissions. They can access the same projects and other readable files. Check compatibility after client updates.
 
+Check the client path at the first secondary launch or restart in each manager session. The manager checks executable metadata and the macOS bundle declaration without inspecting internal client archives. Confirmation stays in memory and expires if the executable path, size or modification time changes. The `profileCheck` status field reports launch target errors. These checks cannot verify the publisher or guarantee that the client honors profile settings. If two windows unexpectedly use the same account, stop using the secondary profile and check the client version and data directories.
+
 New secondary profiles use file-based credential storage. Existing settings are never overwritten. If a secondary profile fails validation, check that these settings appear before the first TOML table or multiline string, the file has no `sqlite_home` override, and the directories are not links or junctions.
 
 ```toml

@@ -1,4 +1,5 @@
 #include "profiles.h"
+#include "client_fixture.h"
 #include <QtTest>
 #include <QTemporaryDir>
 
@@ -156,25 +157,21 @@ private slots:
         check(keys+"\"sqlite_home\" = 'shared'\n",false);
     }
     void clientSupport() {
-        QTemporaryDir dir;
-#ifdef Q_OS_MACOS
-        const auto app=dir.filePath("Codex.app");
-        const auto resources=app+"/Contents/Resources";
-#else
-        const auto app=dir.filePath("ChatGPT.exe");
-        const auto resources=dir.filePath("resources");
-#endif
-        QVERIFY(!checkClient(app).isEmpty());
-        QVERIFY(QDir().mkpath(resources));
-        QFile archive(resources+"/app.asar");
-        QVERIFY(archive.open(QIODevice::WriteOnly));
-        archive.write("CODEX_HOME");
-        archive.close();
-        QVERIFY(!checkClient(app).isEmpty());
-        QVERIFY(archive.open(QIODevice::Append));
-        archive.write(" CODEX_ELECTRON_USER_DATA_PATH");
-        archive.close();
-        QVERIFY(checkClient(app).isEmpty());
+        TestClient client;
+        QString stamp="previous";
+        QVERIFY(!checkClient(client.path,&stamp).isEmpty());
+        QVERIFY(stamp.isEmpty());
+        QVERIFY(!checkClient("Codex.exe").isEmpty());
+        QVERIFY(client.create());
+        QVERIFY(checkClient(client.path,&stamp).isEmpty());
+        QVERIFY(!stamp.isEmpty());
+        const auto before=stamp;
+        QVERIFY(client.change());
+        QVERIFY(checkClient(client.path,&stamp).isEmpty());
+        QVERIFY(before!=stamp);
+        QVERIFY(QFile::remove(client.binary));
+        QVERIFY(!checkClient(client.path,&stamp).isEmpty());
+        QVERIFY(stamp.isEmpty());
     }
 };
 QTEST_GUILESS_MAIN(CoreTests)
