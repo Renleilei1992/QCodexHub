@@ -45,6 +45,11 @@ ui.ini
 status-*.json
 auth.json
 credentials.json
+secrets.json
+*.keychain
+*.keychain-db
+*.credentials
+*.env.local
 sessions/
 archived_sessions/
 history.jsonl

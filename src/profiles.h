@@ -1,5 +1,6 @@
 #pragma once
 #include "profileconfig.h"
+#include "connection.h"
 #include <QList>
 #include <QProcessEnvironment>
 #include <QStringList>
@@ -11,6 +12,7 @@ struct Profile {
     QString icon;
     bool tray = true;
     QString alias;
+    Connection connection;
 
     QString identifier() const { return alias.isEmpty() ? id : alias; }
     bool primary() const { return id == "A"; }

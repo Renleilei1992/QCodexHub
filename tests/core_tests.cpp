@@ -1,5 +1,6 @@
 #include "profiles.h"
 #include "client_fixture.h"
+#include "testvault.h"
 #include <QtTest>
 #include <QTemporaryDir>
 
@@ -7,6 +8,60 @@ class CoreTests : public QObject {
     Q_OBJECT
     const Profile a{"A","First",{}}, b{"B","Second",{}}, c{"C","Third",{}};
 private slots:
+    void credentials() {
+        TestVault vault;
+        Connection cfg{LoginMode::Gateway,"https://gateway.example.org/v1","sample-model"};
+        cfg.variables.insert("WORK_TOKEN",{});
+        SecretChanges changes{"TEST_ONLY_KEY",{{"WORK_TOKEN","TEST_ONLY_VALUE"}}};
+        QVERIFY(stageSecrets(vault,"B",{},cfg,changes).isEmpty());
+        QCOMPARE(vault.items.size(),2);
+        QTemporaryDir temp;
+        const auto file=temp.filePath("profiles.json");
+        Settings settings;
+        auto worker=b;
+        worker.connection=cfg;
+        settings.profiles.append(worker);
+        QVERIFY(settings.save(file).isEmpty());
+        QFile json(file);
+        QVERIFY(json.open(QIODevice::ReadOnly));
+        QVERIFY(!json.readAll().contains("TEST_ONLY"));
+        Settings restored;
+        QVERIFY(restored.load(file).isEmpty());
+        QCOMPARE(restored.profiles.last().connection.json(),cfg.json());
+        QProcessEnvironment env;
+        QVERIFY(!injectSecrets(vault,"C",cfg,env).isEmpty());
+        QVERIFY(env.isEmpty());
+        QVERIFY(injectSecrets(vault,"B",cfg,env).isEmpty());
+        QCOMPARE(env.value(providerVariable("B")),changes.key);
+        QCOMPARE(env.value("WORK_TOKEN"),"TEST_ONLY_VALUE");
+        auto wrong=cfg;
+        wrong.gateway="https://other.example.org/v1";
+        QVERIFY(!injectSecrets(vault,"B",wrong,env).isEmpty());
+        QVERIFY(!stageSecrets(vault,"B",cfg,wrong,{}).isEmpty());
+        auto replacement=cfg;
+        vault.writesLeft=1;
+        QVERIFY(!stageSecrets(vault,"B",cfg,replacement,changes).isEmpty());
+        QCOMPARE(vault.items.size(),2);
+        QVERIFY(injectSecrets(vault,"B",cfg,env).isEmpty());
+        QVERIFY(retireSecrets(vault,"B",cfg,{}));
+        QVERIFY(vault.items.isEmpty());
+    }
+    void connectionValidation() {
+        QVERIFY(validEndpoint("https://example.org:8443/v1"));
+        QVERIFY(validEndpoint("http://127.0.0.1:8080/v1"));
+        QVERIFY(!validEndpoint("http://gateway.example.org/v1"));
+        QVERIFY(!validEndpoint("https://user:pass@example.org/v1"));
+        QVERIFY(!validEndpoint("https://example.org/v1?key=example"));
+        QVERIFY(!validKey("invalid\r\nheader"));
+        Connection c;
+        for (auto name : {"CODEX_HOME","appdata","PATH","ELECTRON_RUN_AS_NODE","NODE_OPTIONS",
+                          "QCODEXHUB_INFERENCE_KEY_A","invalid-name"}) {
+            c.variables={{name,{}}};
+            QVERIFY(!c.error(false).isEmpty());
+        }
+        c.variables={{"HTTP_PROXY",{}},{"http_proxy",{}}};
+        QVERIFY(!c.error(false).isEmpty());
+    }
     void discover() {
         QTemporaryDir temp;
         const auto user=temp.path();

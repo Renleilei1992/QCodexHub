@@ -52,7 +52,8 @@ QString Settings::load(const QString &path) {
     if (!file.exists()) return {};
     if (!file.open(QIODevice::ReadOnly)) return file.errorString();
     const auto root = QJsonDocument::fromJson(file.readAll()).object();
-    if (root.value("version").toInt() != 1) return QCoreApplication::translate("Profiles","Invalid settings file format or version.");
+    const auto version=root.value("version").toInt();
+    if (version!=1 && version!=2) return QCoreApplication::translate("Profiles","Invalid settings file format or version.");
     Settings loaded{{}};
     for (const auto &value : root.value("profiles").toArray()) {
         const auto obj = value.toObject();
@@ -62,6 +63,8 @@ QString Settings::load(const QString &path) {
             p.alias = obj["identifier"].toString().trimmed().toUpper();
             if (p.alias.isEmpty()) return QCoreApplication::translate("Profiles","Invalid profile identifier.");
         }
+        if (obj.contains("connection") && !Connection::decode(obj["connection"].toObject(),p.connection))
+            return QCoreApplication::translate("Profiles","Invalid connection settings. Check the profile configuration.");
         loaded.profiles.append(p);
     }
     const auto error=loaded.validate();
@@ -76,6 +79,8 @@ QString Settings::validate() const {
         if (!validId(p.id) || ids.contains(p.id) || p.name.trimmed().isEmpty() || p.name.size()>40)
             return QCoreApplication::translate("Profiles","Invalid profile folder or display name.");
         ids.insert(p.id);
+        const auto connectionError=p.connection.error();
+        if (!connectionError.isEmpty()) return connectionError;
         const auto error = identifierError(p.identifier(),p.id);
         if (!error.isEmpty()) return error;
     }
@@ -87,12 +92,17 @@ QString Settings::save(const QString &path) const {
     const auto error=validate();
     if (!error.isEmpty()) return error;
     QJsonArray entries;
+    int version=1;
     for (const auto &p : profiles) {
         QJsonObject entry{{"id",p.id},{"name",p.name},{"icon",p.icon},{"tray",p.tray}};
         if (p.identifier()!=p.id) entry["identifier"]=p.identifier();
+        if (!p.connection.empty()) {
+            version=2;
+            entry["connection"]=p.connection.json();
+        }
         entries.append(entry);
     }
-    const auto bytes = QJsonDocument(QJsonObject{{"version",1},{"profiles",entries}}).toJson();
+    const auto bytes = QJsonDocument(QJsonObject{{"version",version},{"profiles",entries}}).toJson();
     if (!QDir().mkpath(QFileInfo(path).absolutePath())) return QCoreApplication::translate("Profiles","Could not create the settings folder.");
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
@@ -208,7 +218,7 @@ Launch launchSpec(const Profile &p, const QString &user, const QString &program,
         const auto upper = key.toUpper();
         if (upper.startsWith("CODEX_") || upper.startsWith("OPENAI_") ||
             upper.startsWith("CHATGPT_") || upper.startsWith("ELECTRON_") ||
-            upper == "CHROME_USER_DATA_DIR" || upper == "QCODEXHUB_APP")
+            upper == "CHROME_USER_DATA_DIR" || upper.startsWith("QCODEXHUB_"))
             env.remove(key);
     }
 #ifdef Q_OS_WIN
