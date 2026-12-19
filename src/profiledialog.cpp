@@ -31,7 +31,7 @@ class DirectorySelector final : public QComboBox {
 };
 }
 
-ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *parent)
+ProfileDialog::ProfileDialog(const Settings &value, Profile initial, const QString &home, QWidget *parent)
     : QDialog(parent), settings(value), draft(std::move(initial)) {
     const bool adding=draft.id.isEmpty();
     setWindowTitle(adding ? tr("Add profile") : tr("Edit profile"));
@@ -49,15 +49,24 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *pa
     QComboBox *directories=nullptr;
     if (adding) {
         directories=new DirectorySelector;
+        int firstNew=-1;
+        int firstExisting=-1;
         for (char ch='B';ch<='Z';++ch) {
             const QString key=QChar::fromLatin1(ch);
             if (std::any_of(settings.profiles.cbegin(),settings.profiles.cend(),
                             [&](const Profile &p){return p.id==key;})) continue;
             Profile option{key,{},{}};
-            const bool exists=QFileInfo::exists(option.base(QDir::homePath()));
-            const auto state=exists ? tr("Existing") : tr("New");
-            directories->addItem(key+"  ·  "+option.home("~")+"  ("+state+")",key);
+            const auto kind=folderState(option,home);
+            const auto text=kind==FolderState::New ? tr("New") :
+                            kind==FolderState::Existing ? tr("Existing") : tr("Unavailable");
+            const auto index=directories->count();
+            if (kind==FolderState::New && firstNew<0) firstNew=index;
+            if (kind==FolderState::Existing && firstExisting<0) firstExisting=index;
+            directories->addItem(key+"  ·  "+option.home("~")+"  ("+text+")",key);
+            directories->setItemData(index,int(kind),Qt::UserRole+1);
         }
+        directories->setCurrentIndex(firstNew>=0 ? firstNew : qMax(firstExisting,0));
+        state=FolderState(directories->currentData(Qt::UserRole+1).toInt());
         form->addRow(tr("Data folder"),directories);
         draft.id=directories->currentData().toString();
         draft.alias=settings.suggestedIdentifier(draft.id);
@@ -94,7 +103,7 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *pa
         auto path=new QLabel(draft.home("~"));
         path->setObjectName("caption");
         path->setTextInteractionFlags(Qt::TextSelectableByMouse);
-        path->setToolTip(QDir::toNativeSeparators(draft.home(QDir::homePath())));
+        path->setToolTip(QDir::toNativeSeparators(draft.home(home)));
         form->addRow(tr("Data folder"),path);
     }
     hint=new QLabel;
@@ -132,6 +141,7 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *pa
         connect(directories,&QComboBox::currentIndexChanged,this,[this,directories]{
             const bool suggested=identifier->text()==settings.suggestedIdentifier(draft.id);
             draft.id=directories->currentData().toString();
+            state=FolderState(directories->currentData(Qt::UserRole+1).toInt());
             if (suggested) identifier->setText(settings.suggestedIdentifier(draft.id));
             updateIcon();
             validate();
@@ -157,6 +167,7 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *pa
 
 void ProfileDialog::validate() {
     auto error=settings.identifierError(identifier->text().trimmed().toUpper(),draft.id);
+    if (state==FolderState::Unavailable) error=tr("This folder is incomplete, linked or has invalid settings. Choose another folder.");
     if (error.isEmpty() && name->text().trimmed().isEmpty()) error=tr("Enter a display name.");
     save->setEnabled(error.isEmpty());
     const QString kind=error.isEmpty() ? "caption" : "validationError";

@@ -7,10 +7,33 @@ class CoreTests : public QObject {
     Q_OBJECT
     const Profile a{"A","First",{}}, b{"B","Second",{}}, c{"C","Third",{}};
 private slots:
+    void discover() {
+        QTemporaryDir temp;
+        const auto user=temp.path();
+        auto fresh=Settings::discover(user);
+        QCOMPARE(fresh.profiles.size(),1);
+        QVERIFY(fresh.profiles.first().primary());
+        QVERIFY(!QFileInfo::exists(a.home(user)));
+        QCOMPARE(folderState(b,user),FolderState::New);
+        QVERIFY(QDir().mkpath(b.base(user)));
+        QCOMPARE(folderState(b,user),FolderState::Unavailable);
+        QVERIFY(!createProfile(b,user).isEmpty());
+        QVERIFY(!QFileInfo::exists(b.home(user)));
+        QVERIFY(createProfile(c,user).isEmpty());
+        QCOMPARE(folderState(c,user),FolderState::Existing);
+        QVERIFY(!createProfile(c,user).isEmpty());
+        auto found=Settings::discover(user);
+        QCOMPARE(found.profiles.size(),2);
+        QCOMPARE(found.profiles.last().id,"C");
+        QVERIFY(fresh.save(temp.filePath("profiles.json")).isEmpty());
+        QVERIFY(found.load(temp.filePath("profiles.json")).isEmpty());
+        QCOMPARE(found.profiles.size(),1);
+    }
     void settings() {
         QTemporaryDir dir;
         auto file = dir.filePath("nested/settings.json");
         Settings cfg;
+        cfg.profiles.append(b);
         cfg.profiles.append({"C","工作","/icons/3.png",false});
         QVERIFY(cfg.save(file).isEmpty());
         Settings copy;
@@ -30,6 +53,7 @@ private slots:
         QTemporaryDir dir;
         const auto path=dir.filePath("profiles.json");
         Settings original;
+        original.profiles.append(b);
         QVERIFY(original.save(path).isEmpty());
         Settings renamed;
         QVERIFY(renamed.load(path).isEmpty());

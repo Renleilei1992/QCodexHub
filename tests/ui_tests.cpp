@@ -16,17 +16,18 @@
 
 namespace {
 const Profile b{"B","Codex B",{}};
+const Settings pairSettings{{{"A","Codex A",{}},b}};
 QMutex guard;
 Snapshot processes;
 QList<QPair<qint64,Operation>> controls;
 int starts;
 QString clientPath;
 
-void setProcesses(qint64 a, qint64 second) {
+void setProcesses(qint64 a, qint64 second,const QString &user=QDir::homePath()) {
     QMutexLocker lock(&guard);
     processes={};
     if (a) processes.instances.append(Instance{a,{}});
-    if (second) processes.instances.append(Instance{second,{"--user-data-dir="+b.desktop(QDir::homePath())}});
+    if (second) processes.instances.append(Instance{second,{"--user-data-dir="+b.desktop(user)}});
 }
 QPushButton *findButton(QWidget &parent,const QString &text) {
     for (auto *button : parent.findChildren<QPushButton *>())
@@ -93,7 +94,8 @@ private slots:
     void profiles() {
         QTemporaryDir temp;
         const auto path=temp.filePath("profiles.json");
-        Hub hub(path,{},language);
+        setProcesses(101,202,temp.path());
+        Hub hub(path,pairSettings,language,temp.path());
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
         preview(hub,"overview");
@@ -123,6 +125,7 @@ private slots:
         QVERIFY(saved.load(path).isEmpty());
         QCOMPARE(saved.profiles.size(),3);
         QCOMPARE(saved.profiles.last().id,"D");
+        QCOMPARE(folderState(saved.profiles.last(),temp.path()),FolderState::Existing);
         QCOMPARE(saved.profiles.last().name,"工作");
         QVERIFY(!saved.profiles.last().tray);
         QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
@@ -135,7 +138,7 @@ private slots:
     void editProfile() {
         QTemporaryDir temp;
         const auto path=temp.filePath("profiles.json");
-        Hub hub(path,{},language);
+        Hub hub(path,pairSettings,language);
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
         auto *configure=findButton(hub,"Codex B 配置");
@@ -199,7 +202,7 @@ private slots:
     }
     void verifyTarget() {
         QTemporaryDir temp;
-        Hub hub(temp.filePath("settings.json"),{},language);
+        Hub hub(temp.filePath("settings.json"),pairSettings,language);
         hub.show();
         auto *show=findButton(hub,"Codex B 启动或显示");
         QVERIFY(show);
@@ -219,7 +222,7 @@ private slots:
         QVERIFY(client.create());
         clientPath=client.path;
         setProcesses(101,0);
-        Hub hub(client.dir.filePath("settings.json"),{},language,client.dir.path());
+        Hub hub(client.dir.filePath("settings.json"),pairSettings,language,client.dir.path());
         hub.show();
         auto *open=findButton(hub,"Codex B 启动或显示");
         QVERIFY(open);
@@ -243,7 +246,7 @@ private slots:
     }
     void restart() {
         QTemporaryDir temp;
-        Hub hub(temp.filePath("settings.json"),{},language);
+        Hub hub(temp.filePath("settings.json"),pairSettings,language);
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
         chooseMenu(hub,"Codex A","退出实例…",false);
@@ -273,7 +276,7 @@ private slots:
     void changeLanguage() {
         QTemporaryDir temp;
         auto path=temp.filePath("profiles.json");
-        Hub hub(path,{},language);
+        Hub hub(path,pairSettings,language);
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
         auto *selector=hub.findChild<QPushButton *>("language");

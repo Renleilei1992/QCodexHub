@@ -92,6 +92,10 @@
         <translation>未运行</translation>
     </message>
     <message>
+        <source>The data folder changed. Reopen Add profile and check your selection.</source>
+        <translation>数据目录已变更。请重新打开「添加实例」并核对所选目录。</translation>
+    </message>
+    <message>
         <source>Show window</source>
         <translation>显示窗口</translation>
     </message>
@@ -290,6 +294,10 @@ Your data and running client will be kept. Select folder %3 when adding the prof
         <translation>新建</translation>
     </message>
     <message>
+        <source>Unavailable</source>
+        <translation>不可用</translation>
+    </message>
+    <message>
         <source>Data folder</source>
         <translation>数据目录</translation>
     </message>
@@ -354,6 +362,10 @@ Your data and running client will be kept. Select folder %3 when adding the prof
         <translation>请选择可读取的图片文件。</translation>
     </message>
     <message>
+        <source>This folder is incomplete, linked or has invalid settings. Choose another folder.</source>
+        <translation>目录不完整、使用了链接或配置无效。请选择其他目录。</translation>
+    </message>
+    <message>
         <source>Enter a display name.</source>
         <translation>请输入显示名称</translation>
     </message>
@@ -397,6 +409,10 @@ Your data and running client will be kept. Select folder %3 when adding the prof
         <translation>请检查桌面客户端的安装位置或 QCODEXHUB_APP 设置。已取消启动。</translation>
     </message>
     <message>
+        <source>The data folder changed. Reopen Add profile and check your selection.</source>
+        <translation>数据目录已变更。请重新打开「添加实例」并核对所选目录。</translation>
+    </message>
+    <message>
         <source>Invalid profile path.</source>
         <translation>实例路径无效</translation>
     </message>
@@ -405,10 +421,6 @@ Your data and running client will be kept. Select folder %3 when adding the prof
 %1</source>
         <translation>无法安全创建目录或目录为链接
 %1</translation>
-    </message>
-    <message>
-        <source>The configuration file must not be a symbolic link.</source>
-        <translation>不使用链接的配置文件</translation>
     </message>
     <message>
         <source>Could not create the configuration file.

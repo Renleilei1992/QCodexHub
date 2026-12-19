@@ -10,12 +10,14 @@ class QPushButton;
 class ProfileDialog : public QDialog {
     Q_OBJECT
 public:
-    ProfileDialog(const Settings &settings, Profile initial, QWidget *parent);
+    ProfileDialog(const Settings &settings, Profile initial, const QString &home, QWidget *parent);
     Profile profile() const;
+    FolderState selectedFolder() const { return state; }
 
 private:
     const Settings &settings;
     Profile draft;
+    FolderState state=FolderState::Existing;
     QLineEdit *identifier;
     QLineEdit *name;
     QCheckBox *tray;

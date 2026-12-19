@@ -11,6 +11,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
+#include <QTemporaryDir>
 #include <utility>
 
 QString Profile::base(const QString &user) const {
@@ -126,33 +127,76 @@ QString checkClient(const QString &program, QString *stamp) {
     return {};
 }
 
+namespace {
+QStringList subfolders() {
+    QStringList folders{"home","desktop"};
+#ifdef Q_OS_WIN
+    folders << "Local" << "Roaming";
+#endif
+    return folders;
+}
+
+QString inspectFolder(const Profile &p,const QString &user) {
+    const auto root=p.base(user);
+    auto folders=subfolders();
+    folders.prepend("");
+    for (const auto &name : folders) {
+        const QFileInfo fi(name.isEmpty() ? root : root+"/"+name);
+        if (fi.isSymLink() || fi.isJunction() || (fi.exists() && !fi.isDir()))
+            return QCoreApplication::translate("Profiles","Could not safely create the folder. Check for links or junctions.\n%1").arg(fi.filePath());
+    }
+    return validateProfileConfig(p.home(user)+"/config.toml");
+}
+}
+
+FolderState folderState(const Profile &p,const QString &user) {
+    if (!validId(p.id) || p.primary() || !QDir::isAbsolutePath(user)) return FolderState::Unavailable;
+    const QFileInfo root(p.base(user));
+    if (!root.exists() && !root.isSymLink() && !root.isJunction()) return FolderState::New;
+    return inspectFolder(p,user).isEmpty() ? FolderState::Existing : FolderState::Unavailable;
+}
+
+Settings Settings::discover(const QString &user) {
+    Settings result;
+    for (char ch='B';ch<='Z';++ch) {
+        const QString key=QChar::fromLatin1(ch);
+        Profile p{key,"Codex "+key,{}};
+        if (folderState(p,user)==FolderState::Existing) result.profiles.append(p);
+    }
+    return result;
+}
+
+QString createProfile(const Profile &p,const QString &user) {
+    if (folderState(p,user)!=FolderState::New)
+        return QCoreApplication::translate("Profiles","The data folder changed. Reopen Add profile and check your selection.");
+    const auto failure=QCoreApplication::translate("Profiles","Could not create the configuration file.\n%1").arg(p.home(user)+"/config.toml");
+    QTemporaryDir staging(user+"/.qcodexhub-XXXXXX");
+    if (!staging.isValid()) return failure;
+    for (const auto &name : subfolders())
+        if (!QDir().mkdir(staging.filePath(name))) return failure;
+    const QByteArray initial="cli_auth_credentials_store = \"file\"\n"
+                             "mcp_oauth_credentials_store = \"file\"\n";
+    QFile file(staging.filePath("home/config.toml"));
+    if (!file.open(QIODevice::WriteOnly|QIODevice::NewOnly) ||
+        file.write(initial)!=initial.size() || !file.flush()) return failure;
+    file.close();
+    if (!QDir().rename(staging.path(),p.base(user))) return failure;
+    staging.setAutoRemove(false);
+    return {};
+}
+
 QString prepareProfile(const Profile &p, const QString &user) {
     if (!validId(p.id) || !QDir::isAbsolutePath(user)) return QCoreApplication::translate("Profiles","Invalid profile path.");
     if (p.primary()) return {};
-    const auto root = p.base(user);
-    const auto home = p.home(user);
-    QStringList dirs{root,home,p.desktop(user)};
-#ifdef Q_OS_WIN
-    dirs << root + "/Local" << root + "/Roaming";
-#endif
-    const bool exists = QFileInfo::exists(root);
-    for (const auto &dir : dirs) {
-        const QFileInfo fi(dir);
-        if (fi.isSymLink() || fi.isJunction() || !QDir().mkpath(dir))
+    if (!QFileInfo::exists(p.base(user))) return createProfile(p,user);
+    const auto error=inspectFolder(p,user);
+    if (!error.isEmpty()) return error;
+    for (const auto &name : subfolders()) {
+        const auto dir=p.base(user)+"/"+name;
+        if (!QDir().mkpath(dir))
             return QCoreApplication::translate("Profiles","Could not safely create the folder. Check for links or junctions.\n%1").arg(dir);
     }
-    const QString path = home + "/config.toml";
-    if (QFileInfo(path).isSymLink()) return QCoreApplication::translate("Profiles","The configuration file must not be a symbolic link.");
-    QFile config(path);
-    if (!exists) {
-        const QByteArray initial = "cli_auth_credentials_store = \"file\"\n"
-                                   "mcp_oauth_credentials_store = \"file\"\n";
-        if (!config.open(QIODevice::WriteOnly | QIODevice::NewOnly) ||
-            config.write(initial) != initial.size() || !config.flush())
-            return QCoreApplication::translate("Profiles","Could not create the configuration file.\n%1").arg(path);
-        config.close();
-    }
-    return validateProfileConfig(path);
+    return {};
 }
 
 Launch launchSpec(const Profile &p, const QString &user, const QString &program, QProcessEnvironment env) {

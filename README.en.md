@@ -25,8 +25,8 @@ The software is provided as is. Client updates can affect profile separation and
 
 1. Install the Codex desktop app, then [build QCodexHub](#build). On Windows, launch `dist/bin/QCodexHub.exe` and keep the entire `dist` folder together. On macOS, open `dist/QCodexHub.app`.
 2. Use the globe in the top right to choose **English**, **简体中文** or **System default**. The change takes effect immediately. QCodexHub remembers your choice in `ui.ini` without changing the Codex client's language. On first launch, it follows the system's preferred languages and falls back to English.
-3. The manager starts with profiles A and B. Select **Launch** to start a profile or **Show window** to bring a running client forward. Sign in to each account in its own client.
-4. Use **Edit** to change a profile's identifier, display name, icon or tray visibility. **Add profile** associates another directory with the manager. Removing an entry keeps its data and running client intact. Select the same directory to add it back.
+3. Profile A represents your existing default client. Before a profile list is saved, the manager also detects valid existing secondary directories B–Z. On a fresh system you see only A. Choose **Show window** for an existing process or **Launch** to start the client. Sign in within that window.
+4. Use **Edit** to change the identifier, display name, icon or tray visibility. **Add profile** selects the first free directory by default. You can also reconnect an existing profile. Incomplete, linked or invalid directories are unavailable. Removing a profile keeps its files and running client.
 5. Click a Windows tray icon to show or start the client. Right-click for more actions. On macOS use the menu bar. Closing the manager window hides it when tray icons are available. **Quit manager** leaves clients running.
 
 <img src="docs/images/profile-en.png" width="460" alt="Editing profile B to use the identifier W1 without changing its data directory">

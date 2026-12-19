@@ -4,6 +4,9 @@
 
 ### Added / 新增
 
+- Detect the existing default client as A and offer unused folders first when adding profiles.
+  首次启动识别默认实例 A，添加实例时优先选择空闲目录。
+
 - Manage personal and work profiles independently from one window and the system tray.
   在同一窗口和系统托盘中分别管理个人与工作实例。
 - Edit identifiers, names and icons while keeping each data folder stable.

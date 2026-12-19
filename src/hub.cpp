@@ -486,11 +486,19 @@ void Hub::edit(const Profile &profile) {
         report(tr("All 26 profile folders are in use."));
         return;
     }
-    ProfileDialog dialog(settings,profile,this);
+    ProfileDialog dialog(settings,profile,home,this);
     if (dialog.exec()!=QDialog::Accepted) return;
     const auto p=dialog.profile();
     auto next=settings;
     if (adding) {
+        if (dialog.selectedFolder()!=folderState(p,home)) {
+            report(tr("The data folder changed. Reopen Add profile and check your selection."));
+            return;
+        }
+        if (dialog.selectedFolder()==FolderState::New) {
+            const auto error=createProfile(p,home);
+            if (!error.isEmpty()) { report(error); return; }
+        }
         next.profiles.append(p);
         std::sort(next.profiles.begin(),next.profiles.end(),[](const auto &a,const auto &b){return a.id<b.id;});
     } else {

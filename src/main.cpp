@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -24,6 +25,7 @@ int main(int argc,char **argv) {
     const auto path = dir + "/profiles.json";
     UiLanguage language(dir+"/ui.ini");
     Settings settings;
+    if (!QFileInfo::exists(path)) settings=Settings::discover(QDir::homePath());
     const auto error = settings.load(path);
     if (inspect) {
         const auto program = Platform::executable();
