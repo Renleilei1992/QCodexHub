@@ -12,6 +12,10 @@ Install the official client separately. Verify each window's account and workspa
 
 请另行安装官方客户端，核对各窗口内的账号和工作区。仅用于本人获授权的账号。项目与 OpenAI 无隶属关系。
 
+Existing profiles keep their login settings. For a work gateway, use a separate profile and verify its URL before entering a key. **Test connection** sends a bearer key to the model list endpoint. Restart the profile from QCodexHub after saving.
+
+升级会保留各实例的登录设置。建议为工作网关单独添加实例，核对地址后再输入密钥。「测试连接」会向模型列表接口发送密钥。保存后请从 QCodexHub 重启对应实例。
+
 ### Integrity and source / 校验与源码
 
 Check `SHA256SUMS.txt` before installing. The two `.tar.xz` assets provide the matching Qt Base and Qt SVG sources. See `THIRD_PARTY_NOTICES.md` in the ZIP.

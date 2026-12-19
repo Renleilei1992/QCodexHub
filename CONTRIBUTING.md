@@ -45,7 +45,7 @@ Describe the behavior before and after the change and the platforms tested. Ment
 
 1. Test with **Actions → Package and draft release → Run workflow**. A manual run uploads Windows and macOS artifacts for 14 days. It never creates a release.
 2. Update the project version in CMake and the first entry in [CHANGELOG.md](CHANGELOG.md). Review the [release template](.github/RELEASE_TEMPLATE.md). Commit and push the tested change to `main`.
-3. Push a matching tag (for example `git tag -a v0.1.0 -m "QCodexHub v0.1.0"`, then `git push origin v0.1.0`). The workflow checks the version, tests both platforms and compares the Qt sources before creating a **draft**. Only the draft job has repository write permission.
+3. Push a matching tag (for example `git tag -a v0.2.0 -m "QCodexHub v0.2.0"`, then `git push origin v0.2.0`). The workflow checks the version, tests both platforms and compares the Qt sources before creating a **draft**. It then downloads both ZIPs and compares their bytes with the builds. Only the draft job has repository write permission.
 4. Verify the two ZIPs on clean machines, the two Qt source archives, checksums, notices, signing status and release notes. Review the draft in **Releases** before publishing. Never upload `build/`, an existing `dist/` or real profile data.
 
 手动运行打包工作流只会保留测试产物。推送与 CMake 版本匹配的版本标签后，两个平台均通过才会生成草稿。请检查双平台压缩包、两份 Qt 源码、校验值、许可和说明，再手动发布。现有发行版不会被自动覆盖。

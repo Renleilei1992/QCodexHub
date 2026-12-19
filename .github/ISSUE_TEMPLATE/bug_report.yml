@@ -11,7 +11,7 @@ body:
     attributes:
       label: Environment / 环境
       description: Include OS, QCodexHub version or commit, and Codex version. For UI issues, include display scaling.
-      placeholder: Windows 11, 150%, QCodexHub 0.1.0, Codex …
+      placeholder: Windows 11, 150%, QCodexHub 0.2.0, Codex …
     validations:
       required: true
   - type: textarea
