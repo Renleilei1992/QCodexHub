@@ -1,0 +1,29 @@
+#pragma once
+#include "profiles.h"
+#include <QDialog>
+
+class QCheckBox;
+class QLabel;
+class QLineEdit;
+class QPushButton;
+
+class ProfileDialog : public QDialog {
+public:
+    ProfileDialog(const Settings &settings, Profile initial, QWidget *parent);
+    Profile profile() const;
+
+private:
+    const Settings &settings;
+    Profile draft;
+    QLineEdit *identifier;
+    QLineEdit *name;
+    QCheckBox *tray;
+    QLabel *hint;
+    QLabel *preview;
+    QPushButton *save;
+    QPushButton *reset;
+    bool autoName;
+
+    void validate();
+    void updateIcon();
+};

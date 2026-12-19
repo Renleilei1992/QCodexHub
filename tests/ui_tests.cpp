@@ -94,11 +94,11 @@ private slots:
             auto *dialog=qobject_cast<QDialog *>(QApplication::activeModalWidget());
             QVERIFY(dialog);
             auto *ids=dialog->findChild<QComboBox *>();
-            auto *name=dialog->findChild<QLineEdit *>();
+            auto *name=dialog->findChild<QLineEdit *>("displayName");
             auto *tray=dialog->findChild<QCheckBox *>();
             auto *save=findButton(*dialog,"添加");
             QVERIFY(ids && name && save && tray);
-            QCOMPARE(ids->currentText(),"C");
+            QCOMPARE(ids->currentData().toString(),"C");
             QCOMPARE(name->text(),"Codex C");
             preview(*dialog,"editor");
             ids->setCurrentIndex(1);
@@ -122,6 +122,57 @@ private slots:
         QCOMPARE(saved.profiles.size(),2);
         QCOMPARE(starts,0);
         QVERIFY(controls.isEmpty());
+    }
+    void editProfile() {
+        QTemporaryDir temp;
+        const auto path=temp.filePath("profiles.json");
+        Hub hub(path,{});
+        hub.show();
+        QTRY_VERIFY(findButton(hub,"显示窗口"));
+        auto *configure=findButton(hub,"Codex B 配置");
+        QVERIFY(configure);
+        QTimer::singleShot(0,[]{
+            auto *dialog=qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            auto *code=dialog->findChild<QLineEdit *>("identifier");
+            auto *name=dialog->findChild<QLineEdit *>("displayName");
+            auto *save=findButton(*dialog,"保存");
+            QVERIFY(code && name && save);
+            QVERIFY(!dialog->findChild<QComboBox *>());
+            QCOMPARE(code->text(),"B");
+            code->setText("a");
+            QVERIFY(!save->isEnabled());
+            code->setText("../B");
+            QVERIFY(!save->isEnabled());
+            code->setText("team1");
+            QVERIFY(!save->isEnabled());
+            code->setText("w1");
+            QCOMPARE(name->text(),"Codex W1");
+            name->setFocus();
+            name->selectAll();
+            QTest::keyClicks(name,"Work");
+            code->setText("DEV");
+            QCOMPARE(name->text(),"Work");
+            code->setText("W1");
+            name->setText("工作账号");
+            QVERIFY(save->isEnabled());
+            preview(*dialog,"rename");
+            save->click();
+        });
+        configure->click();
+        Settings saved;
+        QVERIFY(saved.load(path).isEmpty());
+        QCOMPARE(saved.profiles.size(),2);
+        auto edited=saved.profiles.last();
+        QCOMPARE(edited.identifier(),"W1");
+        QCOMPARE(edited.name,"工作账号");
+        QCOMPARE(edited.home(QDir::homePath()),b.home(QDir::homePath()));
+        auto *show=findButton(hub,"工作账号 启动或显示");
+        QVERIFY(show);
+        show->click();
+        QTRY_COMPARE(controls.size(),1);
+        QCOMPARE(controls.first().first,202);
+        QCOMPARE(starts,0);
     }
     void icons() {
         QTemporaryDir dir;

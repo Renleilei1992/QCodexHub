@@ -21,8 +21,16 @@ static QIcon letterIcon(const QString &letter,const QColor &top,const QColor &bo
         font.setPixelSize(78);
         font.setWeight(QFont::Black);
         QPainterPath glyph;
-        glyph.addText(0,0,font,letter);
+        if (letter.size()<=2) glyph.addText(0,0,font,letter);
+        else {
+            glyph.addText(0,0,font,letter.left(2));
+            QPainterPath lower;
+            lower.addText(0,0,font,letter.mid(2));
+            lower.translate(glyph.boundingRect().center().x()-lower.boundingRect().center().x(),68);
+            glyph.addPath(lower);
+        }
         auto rect = glyph.boundingRect();
+        if (rect.isEmpty()) continue;
         const auto scale = qMin(74.0/rect.width(),58.0/rect.height());
         paint.translate(50,50);
         paint.scale(scale,scale);
@@ -39,10 +47,10 @@ QIcon badge(const Profile &p) {
         QIcon chosen(p.icon);
         if (!chosen.pixmap(32,32).isNull()) return chosen;
     }
-    if (p.id=="A") return letterIcon("A","#2d9cfe","#203fd0");
-    if (p.id=="B") return letterIcon("B","#ffa416","#dc410c");
+    if (p.id=="A") return letterIcon(p.identifier(),"#2d9cfe","#203fd0");
+    if (p.id=="B") return letterIcon(p.identifier(),"#ffa416","#dc410c");
     const int hue=(p.id.front().unicode()*137)%360;
-    return letterIcon(p.id,QColor::fromHsv(hue,174,207),QColor::fromHsv((hue+25)%360,220,147));
+    return letterIcon(p.identifier(),QColor::fromHsv(hue,174,207),QColor::fromHsv((hue+25)%360,220,147));
 }
 
 QIcon appIcon() { return letterIcon("Q","#5469ef","#302486"); }

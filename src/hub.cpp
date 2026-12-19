@@ -1,19 +1,13 @@
 #include "hub.h"
 #include "icons.h"
+#include "profiledialog.h"
 #include <QApplication>
-#include <QCheckBox>
 #include <QCloseEvent>
-#include <QComboBox>
 #include <QDesktopServices>
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QDir>
-#include <QFileDialog>
 #include <QFileInfo>
-#include <QFormLayout>
 #include <QFrame>
 #include <QLabel>
-#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -46,6 +40,7 @@ QLabel { background:transparent; }
 QLabel#heading { font-size:24px; font-weight:700; }
 QLabel#name { font-size:16px; font-weight:600; }
 QLabel#caption { color:#616c83; font-size:13px; }
+QLabel#validationError { color:#b33535; font-size:13px; }
 QLabel#notice { color:#914912; background:#fff2da; padding:9px; border-radius:6px; }
 QPushButton, QLineEdit, QComboBox {
  border:1px solid #dce1ee; padding:8px 14px; background:white; border-radius:8px;
@@ -56,13 +51,18 @@ QPushButton#primary { background:#4154ce; color:white; border-color:#4154ce; fon
 QPushButton#primary:hover { background:#303fa9; }
 QPushButton#link { background:transparent; border-color:transparent; color:#4154bf; padding:6px 8px; }
 QPushButton#link:hover { background:#e7ebfa; }
-QPushButton:disabled { color:#96a0b4; background:#f6f7fa; border-color:#e7eaf0; }
+QPushButton:disabled, QPushButton#primary:disabled, QPushButton#link:disabled {
+ color:#8993aa; background:#f0f2f8; border-color:#e2e6ef;
+}
+QComboBox { padding-right:32px; }
+QComboBox::drop-down { border:0; width:0; }
+QComboBox QAbstractItemView { color:#202941; background:white; selection-background-color:#e9edff; selection-color:#202941; }
 QMenu { background:white; padding:5px; border:1px solid #dfe4ef; }
 QMenu::item { padding:7px 25px 7px 12px; border-radius:5px; }
 QMenu::item:selected { background:#e9edff; }
 QMenu::item:disabled { color:#8790a2; }
 QMenu::separator { height:1px; margin:5px; background:#e8eaf1; }
-QLineEdit:focus { border-color:#5363d4; }
+QLineEdit:focus, QComboBox:focus { border-color:#5363d4; }
 )";
 }
 
@@ -91,7 +91,7 @@ Hub::Hub(const QString &settingsPath, Settings value)
     bar->addLayout(titles);
     bar->addStretch();
     auto add = button("＋  添加实例","primary");
-    connect(add,&QPushButton::clicked,this,[this]{edit({},true);});
+    connect(add,&QPushButton::clicked,this,[this]{edit({});});
     bar->addWidget(add);
     main->addLayout(bar);
     notice = label({},"notice");
@@ -208,7 +208,7 @@ void Hub::render() {
             wait ? "#445ac8" : id>0 ? "#11825e" : "#68748b"));
         row.open->setText(id>0 ? "显示窗口" : "启动");
         row.open->setEnabled(!wait && id>=0);
-        if (row.tray) row.tray->setToolTip(p.name+" · "+state);
+        if (row.tray) row.tray->setToolTip(p.identifier()+" · "+p.name+" · "+state);
     }
     summary->setText(snapshot.error.isEmpty() ?
         QString("%1 个实例   /   %2 个运行中").arg(settings.profiles.size()).arg(count) : snapshot.error);
@@ -242,7 +242,7 @@ void Hub::rebuild() {
         auto name=label(p.name,"name");
         name->setMinimumWidth(85);
         name->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
-        name->setToolTip(p.name);
+        name->setToolTip(p.identifier()+" · "+p.name);
         info->addWidget(name);
         auto status=label({},"caption");
         info->addWidget(status);
@@ -257,7 +257,7 @@ void Hub::rebuild() {
         line->addWidget(open);
         auto configure=button("配置","link");
         configure->setAccessibleName(p.name+" 配置");
-        connect(configure,&QPushButton::clicked,this,[this,p]{edit(p,false);});
+        connect(configure,&QPushButton::clicked,this,[this,p]{edit(p);});
         line->addWidget(configure);
         auto more=button("•••");
         more->setAccessibleName(p.name+" 更多操作");
@@ -306,7 +306,7 @@ void Hub::request(const Profile &p, Operation op, bool restart) {
     if (op==Operation::Quit) {
         const QString action=restart ? "重启" : "退出";
         const auto prompt=QString("确定要%1 %2（实例 %3，PID %4）吗？\n正在执行的任务可能会中断。")
-                          .arg(action,p.name,p.id).arg(id);
+                          .arg(action,p.name,p.identifier(),QString::number(id));
         if (QMessageBox::question(this,action+"实例",prompt,
                                   QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes) return;
     }
@@ -352,7 +352,7 @@ void Hub::populate(QMenu *menu, const Profile &p, bool tray) {
     const bool ready=!busy(p) && id>=0;
     const bool running=ready && id>0;
     if (tray) {
-        menu->addAction(p.name+" · "+rows.value(p.id).status->text())->setEnabled(false);
+        menu->addAction(p.identifier()+" · "+p.name+" · "+rows.value(p.id).status->text())->setEnabled(false);
         menu->addSeparator();
     }
     menu->addAction(id>0 ? "显示窗口" : "启动实例",this,[this,p]{request(p,Operation::Show);})->setEnabled(ready);
@@ -370,7 +370,7 @@ void Hub::populate(QMenu *menu, const Profile &p, bool tray) {
     open("打开数据目录",p.home(user()));
     open("打开配置文件",p.home(user())+"/config.toml");
     if (tray) {
-        menu->addAction("配置实例…",this,[this,p]{present(); edit(p,false);});
+        menu->addAction("配置实例…",this,[this,p]{present(); edit(p);});
         menu->addSeparator();
         menu->addAction("打开管理器",this,&Hub::present);
         menu->addAction("退出管理器",this,&Hub::exitHub);
@@ -378,7 +378,8 @@ void Hub::populate(QMenu *menu, const Profile &p, bool tray) {
         menu->addSeparator();
         menu->addAction("从列表移除…",this,[this,p]{
             if (QMessageBox::question(this,"移除实例",
-                QString("从列表中移除 %1（实例 %2）？\n保留所有数据和运行中的客户端。重新添加同一字母即可恢复关联。").arg(p.name,p.id),
+                QString("从列表中移除 %1（实例 %2）？\n保留所有数据和运行中的客户端。重新添加时选择目录 %3 即可恢复关联。")
+                    .arg(p.name,p.identifier(),p.id),
                 QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes || busy(p)) return;
             auto next=settings;
             next.profiles.removeIf([&](const Profile &item){return item.id==p.id;});
@@ -399,94 +400,17 @@ bool Hub::persist(Settings next) {
     return true;
 }
 
-void Hub::edit(Profile p, bool add) {
-    QDialog dialog(this);
-    dialog.setWindowTitle(add ? "添加实例" : "配置实例 "+p.id);
-    dialog.setMinimumWidth(440);
-    auto layout=new QVBoxLayout(&dialog);
-    layout->setContentsMargins(22,20,22,20);
-    layout->setSpacing(15);
-    auto form=new QFormLayout;
-    form->setSpacing(12);
-    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    auto ids=new QComboBox(&dialog);
-    if (add) {
-        for (char id='B';id<='Z';++id) {
-            const QString key=QChar::fromLatin1(id);
-            if (!rows.contains(key)) ids->addItem(key);
-        }
-        if (!ids->count()) { report("已使用全部 26 个实例标识。"); return; }
-    } else {
-        ids->addItem(p.id);
-        ids->setEnabled(false);
+void Hub::edit(const Profile &profile) {
+    const bool adding=profile.id.isEmpty();
+    if (adding && rows.size()>=26) {
+        report("已使用全部 26 个实例目录。");
+        return;
     }
-    form->addRow("实例标识",ids);
-    auto name=new QLineEdit(p.name);
-    name->setMaxLength(40);
-    name->setClearButtonEnabled(true);
-    form->addRow("显示名称",name);
-    auto icons=new QHBoxLayout;
-    auto preview=new QLabel;
-    auto choose=button("选择图标…");
-    auto reset=button("恢复默认","link");
-    icons->addWidget(preview);
-    icons->addSpacing(6);
-    icons->addWidget(choose);
-    icons->addWidget(reset);
-    icons->addStretch();
-    form->addRow("图标",icons);
-    auto tray=new QCheckBox("显示独立托盘图标");
-    tray->setChecked(p.tray);
-    form->addRow("",tray);
-    layout->addLayout(form);
-    auto location=label({},"caption");
-    location->setWordWrap(true);
-    location->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    layout->addWidget(location);
-    auto buttons=new QDialogButtonBox;
-    auto cancel=button("取消");
-    auto save=button(add ? "添加" : "保存","primary");
-    buttons->addButton(cancel,QDialogButtonBox::RejectRole);
-    buttons->addButton(save,QDialogButtonBox::AcceptRole);
-    save->setDefault(true);
-    layout->addWidget(buttons);
-    const auto updateIcon=[&] {
-        preview->setPixmap(badge(p).pixmap(42,42));
-        preview->setToolTip(QDir::toNativeSeparators(p.icon));
-        reset->setEnabled(!p.icon.isEmpty());
-    };
-    const auto updateId=[&] {
-        p.id=ids->currentText();
-        if (add && !name->isModified()) name->setText("Codex "+p.id);
-        const bool reuse=QFileInfo::exists(p.base(user()));
-        location->setText((reuse ? "沿用现有数据目录" : "首次启动时创建数据目录")
-                          +QString("\n")+QDir::toNativeSeparators(p.home(user())));
-        updateIcon();
-    };
-    connect(ids,&QComboBox::currentTextChanged,&dialog,updateId);
-    connect(choose,&QPushButton::clicked,&dialog,[&]{
-        const auto file=QFileDialog::getOpenFileName(&dialog,"选择实例图标",p.icon,
-                                                     "图标或图片 (*.png *.ico *.jpg *.jpeg)");
-        if (file.isEmpty()) return;
-        if (QIcon(file).pixmap(32,32).isNull()) {
-            QMessageBox::warning(&dialog,"图标不可用","请选择可读取的图片文件。");
-            return;
-        }
-        p.icon=file;
-        updateIcon();
-    });
-    connect(reset,&QPushButton::clicked,&dialog,[&]{p.icon.clear(); updateIcon();});
-    connect(name,&QLineEdit::textChanged,&dialog,[&]{save->setEnabled(!name->text().trimmed().isEmpty());});
-    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
-    updateId();
-    name->setFocus();
-    name->selectAll();
+    ProfileDialog dialog(settings,profile,this);
     if (dialog.exec()!=QDialog::Accepted) return;
-    p.name=name->text().trimmed();
-    p.tray=tray->isChecked();
+    const auto p=dialog.profile();
     auto next=settings;
-    if (add) {
+    if (adding) {
         next.profiles.append(p);
         std::sort(next.profiles.begin(),next.profiles.end(),[](const auto &a,const auto &b){return a.id<b.id;});
     } else {

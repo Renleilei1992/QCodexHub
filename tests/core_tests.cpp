@@ -19,12 +19,41 @@ private slots:
         QCOMPARE(copy.profiles.last().icon,"/icons/3.png");
         QVERIFY(!copy.profiles.last().tray);
         cfg.profiles.append(b);
-        QVERIFY(cfg.save(file).isEmpty());
-        QVERIFY(!copy.load(file).isEmpty());
+        QVERIFY(!cfg.save(file).isEmpty());
+        QVERIFY(copy.load(file).isEmpty());
         QCOMPARE(copy.profiles.size(),3);
         cfg.profiles.last().id="../";
-        QVERIFY(cfg.save(file).isEmpty());
-        QVERIFY(!copy.load(file).isEmpty());
+        QVERIFY(!cfg.save(file).isEmpty());
+    }
+    void rename() {
+        QTemporaryDir dir;
+        const auto path=dir.filePath("profiles.json");
+        Settings original;
+        QVERIFY(original.save(path).isEmpty());
+        Settings renamed;
+        QVERIFY(renamed.load(path).isEmpty());
+        QCOMPARE(renamed.profiles.last().identifier(),"B");
+        renamed.profiles.first().alias="HOME";
+        renamed.profiles.last().alias="C";
+        QCOMPARE(renamed.suggestedIdentifier("C"),"C2");
+        QVERIFY(renamed.save(path).isEmpty());
+        Settings loaded;
+        QVERIFY(loaded.load(path).isEmpty());
+        const auto first=loaded.profiles.first(), second=loaded.profiles.last();
+        QCOMPARE(first.identifier(),"HOME");
+        QVERIFY(first.primary());
+        QCOMPARE(first.home(dir.path()),a.home(dir.path()));
+        QCOMPARE(second.identifier(),"C");
+        QCOMPARE(second.desktop(dir.path()),b.desktop(dir.path()));
+        QCOMPARE(launchSpec(second,dir.path(),"app").args,launchSpec(b,dir.path(),"app").args);
+        renamed.profiles.first().alias="C";
+        QVERIFY(!renamed.save(path).isEmpty());
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly|QIODevice::Truncate));
+        file.write(R"({"version":1,"profiles":[{"id":"A","name":"One"},{"id":"B","name":"Two","identifier":"a"}]})");
+        file.close();
+        QVERIFY(!loaded.load(path).isEmpty());
+        QCOMPARE(loaded.profiles.first().identifier(),"HOME");
     }
     void isolation() {
         QTemporaryDir dir;

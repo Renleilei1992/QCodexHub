@@ -30,7 +30,7 @@ int main(int argc,char **argv) {
         bool ambiguous=false;
         if (error.isEmpty()) for (const auto &p : settings.profiles) {
             const auto id=instancePid(snap,p,QDir::homePath());
-            profiles.append(QJsonObject{{"id",p.id},{"pid",id}});
+            profiles.append(QJsonObject{{"id",p.id},{"identifier",p.identifier()},{"pid",id}});
             if (id<0) ambiguous=true;
         }
         const auto bytes=QJsonDocument(QJsonObject{{"profiles",profiles},{"error",error+snap.error},

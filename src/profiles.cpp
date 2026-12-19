@@ -7,6 +7,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
+#include <utility>
 
 QString Profile::base(const QString &user) const {
     return user + (primary() ? "/.codex" : "/.codex-profile-" + id.toLower());
@@ -22,32 +23,70 @@ static bool validId(const QString &id) {
     return id.size() == 1 && id.front() >= 'A' && id.front() <= 'Z';
 }
 
+QString Settings::identifierError(const QString &identifier, const QString &id) const {
+    static const QRegularExpression format(R"(\A[A-Z0-9]{1,4}\z)");
+    if (!format.match(identifier).hasMatch()) return "请输入 1–4 位英文字母或数字";
+    for (const auto &other : profiles)
+        if (other.id != id && other.identifier() == identifier) return "该标识已被其他实例使用";
+    return {};
+}
+
+QString Settings::suggestedIdentifier(const QString &id) const {
+    if (!validId(id)) return {};
+    if (identifierError(id,id).isEmpty()) return id;
+    // A renamed instance may already use the letter of a free directory.
+    for (int i=2; i<=profiles.size()+2; ++i) {
+        const auto value = id + QString::number(i);
+        if (identifierError(value,id).isEmpty()) return value;
+    }
+    return {};
+}
+
 QString Settings::load(const QString &path) {
     QFile file(path);
     if (!file.exists()) return {};
     if (!file.open(QIODevice::ReadOnly)) return file.errorString();
     const auto root = QJsonDocument::fromJson(file.readAll()).object();
     if (root.value("version").toInt() != 1) return "设置文件格式或版本无效";
-    QList<Profile> loaded;
-    QSet<QString> ids;
+    Settings loaded{{}};
     for (const auto &value : root.value("profiles").toArray()) {
         const auto obj = value.toObject();
         Profile p{obj["id"].toString(), obj["name"].toString().trimmed(),
                   obj["icon"].toString(), obj["tray"].toBool(true)};
-        if (!validId(p.id) || ids.contains(p.id) || p.name.isEmpty() || p.name.size() > 40)
-            return "实例标识或名称无效";
-        ids.insert(p.id);
-        loaded.append(p);
+        if (obj.contains("identifier")) {
+            p.alias = obj["identifier"].toString().trimmed().toUpper();
+            if (p.alias.isEmpty()) return "实例标识无效";
+        }
+        loaded.profiles.append(p);
     }
-    if (!ids.contains("A")) return "缺少默认实例 A";
-    profiles = loaded;
+    const auto error=loaded.validate();
+    if (!error.isEmpty()) return error;
+    profiles = std::move(loaded.profiles);
+    return {};
+}
+
+QString Settings::validate() const {
+    QSet<QString> ids;
+    for (const auto &p : profiles) {
+        if (!validId(p.id) || ids.contains(p.id) || p.name.trimmed().isEmpty() || p.name.size()>40)
+            return "实例目录或名称无效";
+        ids.insert(p.id);
+        const auto error = identifierError(p.identifier(),p.id);
+        if (!error.isEmpty()) return error;
+    }
+    if (!ids.contains("A")) return "缺少默认数据目录";
     return {};
 }
 
 QString Settings::save(const QString &path) const {
+    const auto error=validate();
+    if (!error.isEmpty()) return error;
     QJsonArray entries;
-    for (const auto &p : profiles)
-        entries.append(QJsonObject{{"id",p.id},{"name",p.name},{"icon",p.icon},{"tray",p.tray}});
+    for (const auto &p : profiles) {
+        QJsonObject entry{{"id",p.id},{"name",p.name},{"icon",p.icon},{"tray",p.tray}};
+        if (p.identifier()!=p.id) entry["identifier"]=p.identifier();
+        entries.append(entry);
+    }
     const auto bytes = QJsonDocument(QJsonObject{{"version",1},{"profiles",entries}}).toJson();
     if (!QDir().mkpath(QFileInfo(path).absolutePath())) return "无法创建设置目录";
     QSaveFile file(path);

@@ -44,7 +44,7 @@ private:
     void rebuild();
     void render();
     void receive();
-    void edit(Profile p, bool add);
+    void edit(const Profile &profile);
     void populate(QMenu *menu, const Profile &p, bool tray);
     void request(const Profile &p, Operation op, bool restart=false);
     bool busy(const Profile &p) const;

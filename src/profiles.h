@@ -4,11 +4,14 @@
 #include <QStringList>
 
 struct Profile {
+    // Stable directory key. Changing the visible identifier never rebinds a profile.
     QString id;
     QString name;
     QString icon;
     bool tray = true;
+    QString alias;
 
+    QString identifier() const { return alias.isEmpty() ? id : alias; }
     bool primary() const { return id == "A"; }
     QString base(const QString &user) const;
     QString home(const QString &user) const;
@@ -17,8 +20,12 @@ struct Profile {
 
 struct Settings {
     QList<Profile> profiles{{"A", "Codex A", {}}, {"B", "Codex B", {}}};
+    QString identifierError(const QString &identifier, const QString &id) const;
+    QString suggestedIdentifier(const QString &id) const;
     QString load(const QString &path);
     QString save(const QString &path) const;
+private:
+    QString validate() const;
 };
 
 struct Launch {
