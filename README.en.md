@@ -29,13 +29,31 @@ The software is provided as is. Client updates can affect profile separation and
 4. Use **Edit** to change the identifier, display name, icon or tray visibility. **Add profile** selects the first free directory by default. You can also reconnect an existing profile. Incomplete, linked or invalid directories are unavailable. Removing a profile keeps its files and running client.
 5. Click a Windows tray icon to show or start the client. Right-click for more actions. On macOS use the menu bar. Closing the manager window hides it when tray icons are available. **Quit manager** leaves clients running.
 
-<img src="docs/images/profile-en.png" width="460" alt="Editing profile B to use the identifier W1 without changing its data directory">
+<img src="docs/images/profile-en.png" width="510" alt="Editing profile B to use the identifier W1 without changing its data directory">
 
 Identifiers accept 1–4 ASCII letters or digits and must be unique after uppercasing. Display names accept up to 40 characters. The default name and badge follow the identifier until customized. PNG, ICO and JPEG icons are referenced by path. If the file becomes unavailable, the default badge returns.
 
+## Personal sign-in and a work gateway
+
+1. If A is already signed in, leave **Edit → Connection → Use existing settings** selected. To explicitly require a ChatGPT login, choose **Sign in with ChatGPT** and complete sign-in inside the official client.
+2. Add B for work. Choose **Custom gateway** and enter the approved base URL, model ID and API key. The gateway must accept a bearer key and support the Responses API. For a direct **OpenAI API key** the base URL is fixed at `https://api.openai.com/v1` and the model is optional.
+3. Under **Environment**, add any required variables such as `HTTPS_PROXY` and `NO_PROXY`. Save and launch or restart B from QCodexHub. Verify the account and model in each window before opening a work project.
+
+<img src="docs/images/gateway-en.png" width="510" alt="Custom gateway with a base URL, model, masked API key and connection test">
+
+**Test connection** sends the key to `GET /models` under the selected base URL only when clicked. Check the destination first. The test uses the manager’s network settings without the profile variables. It blocks redirects and sends no prompts. A successful list request does not verify inference. Some gateways disable listing, so you can save without testing. Use HTTPS except on loopback. Keep credentials out of URLs, model IDs and variable names.
+
+The manager stores **keys and environment values** in Windows Credential Manager or macOS Keychain. Blank fields keep saved values. Changing the endpoint requires a new key. QCodexHub injects values into the selected client at launch without modifying the system environment or storing them in `.env`. Tools and child processes may inherit the values. Only use trusted clients and projects. There is no plaintext fallback.
+
+Each profile supports up to 32 variables, each value up to 2500 UTF-8 bytes. The launcher clears inherited names managed by any profile, reapplies the secondary profile's proxy settings, then injects the selected profile’s explicit values. Paths, launch controls and managed authentication names are reserved. **Use existing settings** also permits explicit `OPENAI_API_KEY` and `CODEX_GATEWAY_API_KEY` values or other non-reserved names your provider expects.
+
+**Upgrading from v0.1.0** preserves existing profile settings. QCodexHub can detect a custom provider and suggest its URL and model without importing credentials. Switching providers adds marked settings to that profile’s `config.toml` and comments out replaced lines for restoration. A shares the default file with other tools. Back it up and finish active tasks before changing it.
+
+Switching back to **Use existing settings** restores the previous provider and deletes the managed API key. Removing a profile also removes its managed variables. If the managed settings changed externally or conflict with login restrictions, review the file and restore the affected lines. A change may require signing in again. Before downgrading, restore existing settings and remove managed variables from every profile to return to the v1 file format.
+
 ## Copying settings to a new profile
 
-Only new folders offer a one-time import from the default `~/.codex` directory. Renaming A does not change the source. Reconnecting an existing folder leaves its contents alone.
+Only new folders offer a one-time import from the default `~/.codex` directory. Renaming A does not change the source. Reconnecting an existing folder skips the import.
 
 | Option | Default | Scope |
 | --- | --- | --- |
@@ -57,13 +75,13 @@ The import excludes login files, API key fields, inline MCP environment values a
 | B | `~/.codex-profile-b/home` | `~/.codex-profile-b/desktop` |
 | C–Z | Same pattern with a lowercase key | Same pattern with a lowercase key |
 
-Renaming B to W1 keeps the B directory, credentials and running process. The manager stores its own settings in `profiles.json` under Qt's `AppConfigLocation`. The stable `id` selects a directory. The optional `identifier` defaults to that key for older settings.
+Renaming B to W1 keeps the B directory, credentials and running process. The manager stores its own settings in `profiles.json` under Qt's `AppConfigLocation`. The stable `id` selects a directory. The optional `identifier` defaults to that key for older settings. When you manage connections or variables, this file uses version 2 and includes login methods, base URLs, models, variable names and credential references. Keep it private.
 
 Secondary profiles use process-local `CODEX_HOME`, `CODEX_SQLITE_HOME`, `CODEX_ELECTRON_USER_DATA_PATH` and `--user-data-dir`. Windows also overrides `APPDATA` and `LOCALAPPDATA`. All clients share the OS user's file permissions. They can access the same projects and other readable files. Check compatibility after client updates.
 
-Check the client path at the first secondary launch or restart in each manager session. The manager checks executable metadata and the macOS bundle declaration without inspecting internal client archives. Confirmation stays in memory and expires if the executable path, size or modification time changes. The `profileCheck` status field reports launch target errors. These checks cannot verify the publisher or guarantee that the client honors profile settings. If two windows unexpectedly use the same account, stop using the secondary profile and check the client version and data directories.
+Check the client path when prompted for a secondary profile or a launch with managed secrets. The manager checks executable metadata and the macOS bundle declaration without inspecting internal client archives. Confirmation stays in memory and expires if the executable path, size or modification time changes. The `profileCheck` status field reports launch target errors. These checks cannot verify the publisher or guarantee that the client honors profile settings. If two windows unexpectedly use the same account, stop using the secondary profile and check the client version and data directories.
 
-New secondary profiles use file-based credential storage. Existing settings are never overwritten. If a secondary profile fails validation, check that these settings appear before the first TOML table or multiline string, the file has no `sqlite_home` override, and the directories are not links or junctions.
+New secondary profiles use file-based storage for the official client's own credentials, separate from QCodexHub’s credential store. If a secondary profile fails validation, check that these settings appear before the first TOML table or multiline string, the file has no `sqlite_home` override, and the directories are not links or junctions.
 
 ```toml
 cli_auth_credentials_store = "file"
@@ -74,7 +92,7 @@ For a custom install, set `QCODEXHUB_APP` to the desktop executable on Windows o
 
 ## Build
 
-Use CMake 3.22+, Qt 6.5+ with Widgets, Concurrent, LinguistTools and Test, and a C++17 compiler. Translations are embedded at build time. Open `CMakeLists.txt` in Qt Creator or build from a terminal with the Qt tools on PATH. Use an x64 Visual Studio developer shell on Windows and Xcode command line tools on macOS.
+Use CMake 3.22+, Qt 6.5+ with Widgets, Network, Concurrent, LinguistTools and Test, and a C++17 compiler. Translations are embedded at build time. Open `CMakeLists.txt` in Qt Creator or build from a terminal with the Qt tools on PATH. Use an x64 Visual Studio developer shell on Windows and Xcode command line tools on macOS.
 
 ```sh
 qt-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
