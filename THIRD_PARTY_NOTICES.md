@@ -4,6 +4,8 @@
 
 QCodexHub 的原创代码使用随附的 [MIT 许可证](LICENSE)。本工具由社区独立开发，与 OpenAI 无隶属、赞助或背书关系。OpenAI 和 Codex 商标归各自权利人所有。请单独安装官方客户端，只管理本人获授权使用的个人和工作账号。请勿共享账号、运营号池或规避使用限制。客户端可能忽略独立目录设置，请先核对账号和工作区。
 
+配置解析使用 [toml++ 3.4.0](https://github.com/marzer/tomlplusplus/tree/v3.4.0)，版权和 [MIT 许可全文](licenses/tomlplusplus-MIT.txt) 随包保留。
+
 ### Qt 运行库
 
 本项目的开源发行包动态链接 Qt 6，使用 Qt Base 和 Qt SVG 提供的库及插件。Qt 版权所有者包括 The Qt Company Ltd. 和相关贡献者。适用的 Qt 库按 [GNU LGPL 第 3 版](licenses/LGPL-3.0-only.txt) 分发，另附 [GNU GPL 第 3 版](licenses/GPL-3.0-only.txt) 全文。Qt 内含的第三方组件保留各自的版权和许可。发行包内的 `licenses/qt-attributions.txt` 汇集相应源码模块的声明，部分组件可能仅用于其他平台或配置。
@@ -17,6 +19,8 @@ Windows 版要求相应架构的 [Microsoft Visual C++ 运行库](https://learn.
 ## English
 
 Original QCodexHub code is distributed under the included [MIT license](LICENSE). This independent community project is unaffiliated with OpenAI and has no OpenAI sponsorship or endorsement. OpenAI and Codex are trademarks of their respective owners. Install the official client separately. Use only your own authorized personal and work accounts. Do not share credentials, pool accounts or evade limits. Verify the account and workspace because the client may ignore profile settings.
+
+Configuration parsing uses [toml++ 3.4.0](https://github.com/marzer/tomlplusplus/tree/v3.4.0) under the included [MIT license](licenses/tomlplusplus-MIT.txt).
 
 ### Qt runtime
 

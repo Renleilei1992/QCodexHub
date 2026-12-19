@@ -1,4 +1,5 @@
 #include "profiles.h"
+#include "profileconfig.h"
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -151,22 +152,7 @@ QString prepareProfile(const Profile &p, const QString &user) {
             return QCoreApplication::translate("Profiles","Could not create the configuration file.\n%1").arg(path);
         config.close();
     }
-    if (!config.open(QIODevice::ReadOnly))
-        return QCoreApplication::translate("Profiles","This profile needs a readable config.toml.\n%1").arg(path);
-    // Only inspect the two store selectors and a potential DB override. Never log contents.
-    const auto content = QString::fromUtf8(config.readAll());
-    // Table-local options and examples in multiline strings are not root settings.
-    const QRegularExpression boundary(R"((?m)^[ \t]*\[|"""|''')");
-    const auto limit = content.indexOf(boundary);
-    const auto rootOptions = content.left(limit);
-    for (QString key : {"cli_auth_credentials_store","mcp_oauth_credentials_store"}) {
-        const QRegularExpression check("(?m)^[ \\t]*" + key + R"([ \t]*=[ \t]*(?:"file"|'file')[ \t]*(?:#.*)?\r?$)");
-        if (!check.match(rootOptions).hasMatch())
-            return QCoreApplication::translate("Profiles","Set %1 = \"file\" at the top of the configuration file.\n%2").arg(key,path);
-    }
-    if (content.contains(QRegularExpression(R"((?m)^[ \t]*["']?sqlite_home["']?[ \t]*=)")))
-        return QCoreApplication::translate("Profiles","Check the database location. The configuration overrides sqlite_home.\n%1").arg(path);
-    return {};
+    return validateProfileConfig(path);
 }
 
 Launch launchSpec(const Profile &p, const QString &user, const QString &program, QProcessEnvironment env) {

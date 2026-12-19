@@ -9,8 +9,9 @@ endif()
 find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent LinguistTools)
 qt_standard_project_setup()
 include(CTest)
-add_library(hubcore STATIC src/profiles.cpp src/profiles.h)
+add_library(hubcore STATIC src/profiles.cpp src/profiles.h src/profileconfig.cpp src/profileconfig.h)
 target_include_directories(hubcore PUBLIC src)
+target_include_directories(hubcore SYSTEM PRIVATE third_party/tomlplusplus)
 target_link_libraries(hubcore PUBLIC Qt6::Core)
 add_library(hubui STATIC src/hub.cpp src/hub.h src/icons.cpp src/icons.h
     src/language.cpp src/language.h
@@ -18,7 +19,7 @@ add_library(hubui STATIC src/hub.cpp src/hub.h src/icons.cpp src/icons.h
 target_link_libraries(hubui PUBLIC hubcore Qt6::Widgets Qt6::Concurrent)
 qt_add_translations(hubui
     TS_FILES i18n/qcodexhub_zh_CN.ts
-    SOURCES src/main.cpp src/profiles.cpp src/platform_win.cpp src/platform_mac.mm
+    SOURCES src/main.cpp src/profiles.cpp src/profileconfig.cpp src/platform_win.cpp src/platform_mac.mm
             src/hub.cpp src/hub.h src/profiledialog.cpp src/profiledialog.h src/language.cpp
     LUPDATE_OPTIONS -locations none)
 qt_add_executable(QCodexHub WIN32 MACOSX_BUNDLE src/main.cpp)
@@ -55,7 +56,8 @@ endif()
 qt_generate_deploy_app_script(TARGET QCodexHub OUTPUT_SCRIPT deploy_script ${deploy_options})
 install(SCRIPT ${deploy_script})
 install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION .)
-install(FILES licenses/GPL-3.0-only.txt licenses/LGPL-3.0-only.txt DESTINATION licenses)
+install(FILES licenses/GPL-3.0-only.txt licenses/LGPL-3.0-only.txt
+    licenses/tomlplusplus-MIT.txt DESTINATION licenses)
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(core_tests tests/core_tests.cpp)

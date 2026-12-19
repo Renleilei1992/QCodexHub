@@ -6,3 +6,4 @@
 *.png binary
 *.jpg binary
 *.jpeg binary
+third_party/** linguist-vendored

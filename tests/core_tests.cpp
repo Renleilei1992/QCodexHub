@@ -155,6 +155,9 @@ private slots:
         check("[projects]\n"+keys,false);
         check("note = '''\n"+keys+"'''\n",false);
         check(keys+"\"sqlite_home\" = 'shared'\n",false);
+        check(keys+"cli_auth_credentials_store = 'keyring'\n",false);
+        check(keys+"[invalid\n",false);
+        check(keys+"[projects]\nsqlite_home = 'example'\n",true);
     }
     void clientSupport() {
         TestClient client;

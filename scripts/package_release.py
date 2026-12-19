@@ -89,7 +89,8 @@ def package(build):
         with zipfile.ZipFile(archive) as bundle:
             required = {"LICENSE", "THIRD_PARTY_NOTICES.md", "QT-SOURCES.txt",
                         "licenses/qt-attributions.txt", "licenses/LGPL-3.0-only.txt",
-                        "licenses/GPL-3.0-only.txt", executable.relative_to(stage).as_posix()}
+                        "licenses/GPL-3.0-only.txt", "licenses/tomlplusplus-MIT.txt",
+                        executable.relative_to(stage).as_posix()}
             if bundle.testzip() or not required.issubset(bundle.namelist()):
                 raise ValueError("Incomplete ZIP")
         checksums = "".join(f"{sha256(p)}  {p.name}\n" for p in sorted(assets.iterdir()))
