@@ -112,4 +112,4 @@ cmake --install build --prefix dist
 
 欢迎通过 Issue 或 Pull Request 反馈改进。请先阅读[贡献指南](CONTRIBUTING.md)。涉及凭据、数据混用或误操作其他实例的问题，请参阅[安全报告指南](SECURITY.md)。
 
-QCodexHub 使用 [MIT 许可证](LICENSE)。Qt 和 Codex 各自适用其原有许可。本项目由社区独立维护，与 OpenAI 无隶属关系。
+QCodexHub 使用 [MIT 许可证](LICENSE)。发行包动态链接 Qt 6，随附 LGPLv3、GPLv3 全文及第三方声明。对应的 Qt Base 和 Qt SVG 源码可在同一 Release 的附件中获取。详见[第三方许可与源码获取说明](THIRD_PARTY_NOTICES.md)。Windows 若缺少运行库，请另行安装 [Microsoft Visual C++ 运行库](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)。

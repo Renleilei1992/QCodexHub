@@ -3,6 +3,8 @@
 /out/
 /dist/
 /artifacts/
+__pycache__/
+*.pyc
 /.cache/
 .qt/
 CMakeFiles/

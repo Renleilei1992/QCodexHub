@@ -71,4 +71,4 @@ The tests use temporary directories and simulated native process controls. They 
 
 ## Community
 
-See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and the [MIT license](LICENSE). Qt and Codex retain their respective licenses. QCodexHub is a community project unaffiliated with OpenAI.
+See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and the [MIT license](LICENSE). Packages dynamically link Qt 6 and include the LGPLv3 and GPLv3 texts and third-party notices. Matching Qt Base and Qt SVG source archives are available as assets on the same release. See [third-party notices and source access](THIRD_PARTY_NOTICES.md). Windows users may need the [Microsoft Visual C++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist).
