@@ -108,6 +108,12 @@ cmake --install build --prefix dist
 
 核心测试使用临时目录。界面测试使用模拟进程和离屏 Qt 平台，覆盖实例配置、图标、进程变更、取消退出和重启流程。它们不会控制本机正在运行的 Codex。
 
+## 打包
+
+在 Windows 的 Git Bash 或 macOS 的 Bash 中运行 `bash scripts/package.sh`。需要 CMake、Python 3.9+、curl、编译器和官方 Qt 动态库套件。将 Qt 的 `bin` 加入 PATH，或用 `QT_ROOT_DIR` 指定套件根目录。macOS 还使用系统自带的 zip 和 lipo。
+
+脚本会编译、运行测试、安装到新临时目录，再生成 `artifacts/QCodexHub-v版本-平台-架构/`。分发时请一起上传其中的 ZIP、两个 Qt 源码包及 `SHA256SUMS.txt`。开发用 `dist` 不参与打包。当前支持打包 Qt 6.8.3 和 6.12.0。首次运行需从 Qt 官方站点下载对应源码，也可预先放入 `build/qt-sources/`，脚本会校验摘要。自编译或打过补丁的 Qt 需要自行准备匹配的源码和构建资料。
+
 ## 参与项目
 
 欢迎通过 Issue 或 Pull Request 反馈改进。请先阅读[贡献指南](CONTRIBUTING.md)。涉及凭据、数据混用或误操作其他实例的问题，请参阅[安全报告指南](SECURITY.md)。

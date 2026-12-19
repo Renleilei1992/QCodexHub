@@ -23,6 +23,10 @@ qt_add_translations(hubui
     LUPDATE_OPTIONS -locations none)
 qt_add_executable(QCodexHub WIN32 MACOSX_BUNDLE src/main.cpp)
 target_link_libraries(QCodexHub PRIVATE hubui)
+target_compile_definitions(QCodexHub PRIVATE QCODEXHUB_VERSION="${PROJECT_VERSION}")
+get_target_property(qt_library_type Qt6::Core TYPE)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/package-info.txt"
+    "${PROJECT_VERSION}\n${Qt6_VERSION}\n${qt_library_type}\n")
 if(WIN32)
     target_sources(QCodexHub PRIVATE src/platform_win.cpp resources/QCodexHub.rc)
     target_include_directories(QCodexHub PRIVATE resources)

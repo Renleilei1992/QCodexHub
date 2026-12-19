@@ -69,6 +69,12 @@ cmake --install build --config Release --prefix dist
 
 The tests use temporary directories and simulated native process controls. They do not launch or quit your Codex clients.
 
+## Packaging
+
+Run `bash scripts/package.sh` from Git Bash on Windows or Bash on macOS. Install CMake, Python 3.9+, curl, a compiler and an unmodified shared Qt kit. Put its `bin` on PATH or set `QT_ROOT_DIR` to its prefix. macOS uses the system zip and lipo tools.
+
+The script builds, tests and stages a fresh install. Distribute the ZIP, both Qt source archives and `SHA256SUMS.txt` together from the platform directory under `artifacts/`. It ignores the development `dist` tree. Reviewed kits are Qt 6.8.3 and 6.12.0. Source archives are downloaded from Qt and verified, or you can prefill `build/qt-sources/` for offline packaging. Custom or patched kits require their own matching sources and build information.
+
 ## Community
 
 See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and the [MIT license](LICENSE). Packages dynamically link Qt 6 and include the LGPLv3 and GPLv3 texts and third-party notices. Matching Qt Base and Qt SVG source archives are available as assets on the same release. See [third-party notices and source access](THIRD_PARTY_NOTICES.md). Windows users may need the [Microsoft Visual C++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist).

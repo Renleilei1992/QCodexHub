@@ -15,7 +15,7 @@
 int main(int argc,char **argv) {
     QApplication app(argc,argv);
     QApplication::setApplicationName("QCodexHub");
-    QApplication::setApplicationVersion("0.1.0");
+    QApplication::setApplicationVersion(QCODEXHUB_VERSION);
     QApplication::setQuitOnLastWindowClosed(false);
     QApplication::setWindowIcon(appIcon());
     const auto args = app.arguments();
