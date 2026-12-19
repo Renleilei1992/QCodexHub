@@ -70,7 +70,7 @@ private:
     QString checkLaunch(const Profile &p) const;
     bool confirm(const QString &title, const QString &message);
     void report(const QString &message);
-    bool persist(Settings next);
+    bool persist(Settings next,const QString &id,const SecretChanges &changes={});
     bool hasTray() const;
     void exitHub();
     qint64 pid(const Profile &p) const;

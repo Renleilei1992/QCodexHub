@@ -46,6 +46,74 @@ private slots:
         QVERIFY(retireSecrets(vault,"B",cfg,{}));
         QVERIFY(vault.items.isEmpty());
     }
+    void managedConfig() {
+        QTemporaryDir dir;
+        const auto user=dir.path();
+        TestVault vault;
+        QVERIFY(createProfile(b,user).isEmpty());
+        const auto path=dir.filePath("settings.json");
+        const auto config=b.home(user)+"/config.toml";
+        QFile file(config);
+        QVERIFY(file.open(QIODevice::Append));
+        file.write("# Keep this comment\r\nmodel_provider = 'old'\r\nmodel = 'old-model' # note\r\n"
+                   "[model_providers.old]\r\nbase_url='https://old.example.org/v1'\r\n"
+                   "[mcp_servers.demo]\r\nenabled=false\r\n");
+        file.close();
+        const auto bytes=[&]{
+            if (!file.open(QIODevice::ReadOnly)) return QByteArray{};
+            const auto result=file.readAll();
+            file.close();
+            return result;
+        };
+        const auto original=bytes();
+        QCOMPARE(detectProvider(b,user).gateway,"https://old.example.org/v1");
+        Settings start{{a,b}},next=start;
+        QString warning;
+        auto &c=next.profiles.last().connection;
+        c={LoginMode::Gateway,"https://gateway.example.org/v1","gateway-model"};
+        c.variables.insert("TEAM_VALUE",{});
+        const SecretChanges edits{"TEST_ONLY_KEY",{{"TEAM_VALUE","TEST_ONLY_VALUE"}}};
+        QVERIFY(saveConnections(path,user,start,next,"B",edits,vault,warning).isEmpty());
+        QVERIFY(bytes().contains("QCODEXHUB_INFERENCE_KEY_B"));
+        QVERIFY(!bytes().contains("TEST_ONLY"));
+        QVERIFY(bytes().contains("[mcp_servers.demo]"));
+        QVERIFY(validateProfileConfig(config).isEmpty());
+        auto work=launchSpec(next.profiles.last(),user,"app",{});
+        QVERIFY(configureLaunch(next,next.profiles.last(),user,vault,work).isEmpty());
+        QCOMPARE(work.env.value("TEAM_VALUE"),"TEST_ONLY_VALUE");
+        QVERIFY(work.args.join(" ").indexOf("TEST_ONLY")<0);
+        auto personal=launchSpec(a,user,"app",work.env);
+        QVERIFY(configureLaunch(next,a,user,vault,personal).isEmpty());
+        QVERIFY(!personal.env.contains("TEAM_VALUE"));
+        QVERIFY(!personal.env.contains(providerVariable("B")));
+        const auto gateway=bytes();
+        auto api=next;
+        api.profiles.last().connection={LoginMode::ApiKey};
+        QVERIFY(!saveConnections(user,user,next,api,"B",edits,vault,warning).isEmpty());
+        QCOMPARE(bytes(),gateway);
+        QCOMPARE(vault.items.size(),2);
+        QVERIFY(saveConnections(path,user,next,api,"B",edits,vault,warning).isEmpty());
+        QVERIFY(bytes().contains("https://api.openai.com/v1"));
+        Settings official=api;
+        official.profiles.last().connection={LoginMode::ChatGPT};
+        QVERIFY(saveConnections(path,user,api,official,"B",{},vault,warning).isEmpty());
+        QVERIFY(bytes().contains("forced_login_method = \"chatgpt\""));
+        QVERIFY(!bytes().contains("QCODEXHUB_INFERENCE_KEY"));
+        QVERIFY(vault.items.isEmpty());
+        QVERIFY(saveConnections(path,user,official,start,"B",{},vault,warning).isEmpty());
+        QCOMPARE(bytes(),original);
+        QVERIFY(saveConnections(path,user,start,next,"B",edits,vault,warning).isEmpty());
+        QVERIFY(file.open(QIODevice::Append));
+        file.write("\n[projects.example]\ntrust_level='trusted'\n");
+        file.close();
+        QVERIFY(configureLaunch(next,next.profiles.last(),user,vault,work).isEmpty());
+        QVERIFY(file.open(QIODevice::WriteOnly|QIODevice::Truncate));
+        file.write(QByteArray(gateway).replace("gateway.example.org","other.example.org"));
+        file.close();
+        auto changed=launchSpec(b,user,"app",{});
+        QVERIFY(!configureLaunch(next,next.profiles.last(),user,vault,changed).isEmpty());
+        QVERIFY(!changed.env.contains(providerVariable("B")));
+    }
     void connectionValidation() {
         QVERIFY(validEndpoint("https://example.org:8443/v1"));
         QVERIFY(validEndpoint("http://127.0.0.1:8080/v1"));

@@ -1,5 +1,6 @@
 #include "hub.h"
 #include "client_fixture.h"
+#include "testvault.h"
 #include "icons.h"
 #include "language.h"
 #include "profiledialog.h"
@@ -69,6 +70,8 @@ void preview(QWidget &widget,const QString &name) {
 }
 }
 
+TestVault testStore;
+Vault &systemVault() { return testStore; }
 QString Platform::executable() { return clientPath; }
 Snapshot Platform::scan(const QString &) {
     QMutexLocker lock(&guard);

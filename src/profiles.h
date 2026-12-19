@@ -38,6 +38,17 @@ struct Launch {
     QProcessEnvironment env;
 };
 
+struct DetectedProvider {
+    bool custom=false;
+    QString gateway,model;
+};
+
+DetectedProvider detectProvider(const Profile &p,const QString &user);
+QString configureLaunch(const Settings &settings,const Profile &p,const QString &user,
+                        Vault &vault,Launch &spec);
+QString saveConnections(const QString &path,const QString &user,const Settings &old,Settings &next,
+                        const QString &id,const SecretChanges &changes,Vault &vault,QString &warning);
+
 struct Instance {
     qint64 pid;
     QStringList args;

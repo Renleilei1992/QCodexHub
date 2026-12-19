@@ -399,8 +399,12 @@ void Hub::execute(const Profile &p, const Request &action) {
         start(p);
         return;
     }
-    if (action.restart && !p.primary()) {
-        const auto error=checkLaunch(p);
+    if (action.restart) {
+        auto error=checkLaunch(p);
+        if (error.isEmpty()) {
+            auto spec=launchSpec(p,home,program);
+            error=configureLaunch(settings,p,home,systemVault(),spec);
+        }
         if (!error.isEmpty()) {
             report(tr("Could not restart %1. %2").arg(p.name,error));
             return;
@@ -424,7 +428,11 @@ QString Hub::checkLaunch(const Profile &p) const {
 
 void Hub::start(const Profile &p) {
     auto error=checkLaunch(p);
-    if (error.isEmpty()) error=Platform::launch(launchSpec(p,home,program));
+    if (error.isEmpty()) {
+        auto spec=launchSpec(p,home,program);
+        error=configureLaunch(settings,p,home,systemVault(),spec);
+        if (error.isEmpty()) error=Platform::launch(spec);
+    }
     if (error.isEmpty()) pending.insert(p.id,{0,false,clock.elapsed()+20000});
     else report(tr("Could not launch %1. %2").arg(p.name,error));
 }
@@ -460,22 +468,27 @@ void Hub::populate(QMenu *menu, const Profile &p, bool tray) {
         menu->addSeparator();
         menu->addAction(tr("Remove from list…"),this,[this,p]{
             const auto prompt=tr("Remove %1 (profile %2) from the list?\nYour data and running client will be kept. Select folder %3 when adding the profile again.");
-            if (!confirm(tr("Remove profile"),prompt.arg(p.name,p.identifier(),p.id)) || busy(p)) return;
+            auto message=prompt.arg(p.name,p.identifier(),p.id);
+            if (!p.connection.empty())
+                message+=tr("\nThe manager will restore the previous provider and delete its stored credentials for this profile.");
+            if (!confirm(tr("Remove profile"),message) || busy(p)) return;
             auto next=settings;
             next.profiles.removeIf([&](const Profile &item){return item.id==p.id;});
-            persist(next);
+            persist(next,p.id);
         })->setEnabled(!busy(p));
     }
 }
 
-bool Hub::persist(Settings next) {
-    const auto error=next.save(path);
+bool Hub::persist(Settings next,const QString &id,const SecretChanges &changes) {
+    QString warning;
+    const auto error=saveConnections(path,home,settings,next,id,changes,systemVault(),warning);
     if (!error.isEmpty()) {
         report(tr("Could not save manager settings. %1").arg(error));
         return false;
     }
     settings=std::move(next);
     rebuild();
+    if (!warning.isEmpty()) report(warning);
     if (!hasTray() && !isVisible()) present();
     return true;
 }
@@ -504,5 +517,5 @@ void Hub::edit(const Profile &profile) {
     } else {
         for (auto &entry : next.profiles) if (entry.id==p.id) entry=p;
     }
-    persist(next);
+    persist(next,p.id);
 }
