@@ -1,0 +1,63 @@
+<p align="center"><img src="docs/images/icon.png" width="84" alt=""></p>
+<h1 align="center">QCodexHub</h1>
+<p align="center">Manage multiple Codex profiles on one desktop.</p>
+<p align="center">
+  <a href="README.md">简体中文</a> · English ·
+  <a href="#build">Build</a> · <a href="CONTRIBUTING.md">Contribute</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
+
+QCodexHub is an independent Qt 6 and C++17 desktop manager. Run personal and work accounts side by side, switch windows from the system tray, and start, hide, restart or quit one instance at a time. It uses your installed Codex desktop app without patching it.
+
+<p align="center"><img src="docs/images/overview.png" width="710" alt="Two sample profiles with separate icons and simulated process IDs"></p>
+
+The UI is currently in Simplified Chinese. Windows builds and process detection have been tested with MSVC 2022 and Qt 6.12. The macOS implementation uses AppKit and still needs validation on a Mac.
+
+## Getting started
+
+1. Install the Codex desktop app, then [build QCodexHub](#build). On Windows, launch `dist/bin/QCodexHub.exe` and keep the entire `dist` folder together. On macOS, open `dist/QCodexHub.app`.
+2. The manager starts with profiles A and B. Use **启动** to launch a profile or **显示窗口** to show its running window. Sign in to each account in its own client.
+3. Use **配置** to change a profile's identifier, display name, icon or tray visibility. **添加实例** associates another directory with the manager. Removing an entry keeps its data and running client intact. Select the same directory to add it back.
+4. Click a Windows tray icon to show or start the client. Right-click for more actions. On macOS use the menu bar. Closing the manager window hides it when tray icons are available. **退出管理器** quits the manager and leaves clients running.
+
+<img src="docs/images/profile.png" width="460" alt="Editing profile B to use the identifier W1 without changing its data directory">
+
+Identifiers accept 1–4 ASCII letters or digits and must be unique after uppercasing. Display names accept up to 40 characters. The default name and badge follow the identifier until customized. PNG, ICO and JPEG icons are referenced by path. If the file becomes unavailable, the default badge returns.
+
+## Profile data
+
+| Directory key | Codex home | Desktop data |
+| --- | --- | --- |
+| A | `~/.codex` | Client default |
+| B | `~/.codex-profile-b/home` | `~/.codex-profile-b/desktop` |
+| C–Z | Same pattern with a lowercase key | Same pattern with a lowercase key |
+
+Renaming B to W1 keeps the B directory, credentials and running process. The manager stores its own settings in `profiles.json` under Qt's `AppConfigLocation`. The stable `id` selects a directory. The optional `identifier` defaults to that key for older settings.
+
+Secondary profiles use process-local `CODEX_HOME`, `CODEX_SQLITE_HOME`, `CODEX_ELECTRON_USER_DATA_PATH` and `--user-data-dir`. Windows also overrides `APPDATA` and `LOCALAPPDATA`. All clients share the OS user's file permissions. They can access the same projects and other readable files. Check compatibility after client updates.
+
+New secondary profiles use file-based credential storage. Existing settings are never overwritten. If a secondary profile fails validation, check that these settings appear before the first TOML table or multiline string, the file has no `sqlite_home` override, and the directories are not links or junctions.
+
+```toml
+cli_auth_credentials_store = "file"
+mcp_oauth_credentials_store = "file"
+```
+
+For a custom install, set `QCODEXHUB_APP` to the desktop executable on Windows or the application bundle on macOS. Run `QCodexHub --status [new-file.json]` for read-only process detection. A positive PID identifies a running instance, zero indicates no match, and −1 indicates an uncertain result. Quit and restart requests require confirmation and may interrupt work.
+
+## Build
+
+Use CMake 3.22+, Qt 6.5+ with Widgets, Concurrent and Test, and a C++17 compiler. Open `CMakeLists.txt` in Qt Creator or build from a terminal with the Qt tools on PATH. Use an x64 Visual Studio developer shell on Windows and Xcode command line tools on macOS.
+
+```sh
+qt-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+cmake --install build --config Release --prefix dist
+```
+
+The tests use temporary directories and simulated native process controls. They do not launch or quit your Codex clients.
+
+## Community
+
+See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and the [MIT license](LICENSE). Qt and Codex retain their respective licenses. QCodexHub is a community project unaffiliated with OpenAI.

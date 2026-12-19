@@ -1,27 +1,51 @@
-# QCodexHub
+<p align="center"><img src="docs/images/icon.png" width="84" alt=""></p>
+<h1 align="center">QCodexHub</h1>
+<p align="center">在同一个桌面上管理多个 Codex 实例</p>
+<p align="center">
+  简体中文 · <a href="README.en.md">English</a> ·
+  <a href="#构建与测试">构建</a> · <a href="CONTRIBUTING.md">参与贡献</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
 
-用 Qt 6 和 C++17 编写的第三方 Codex 桌面多实例管理器。在同一台电脑上区分账号的本地数据目录，给每个实例单独的图标、状态和窗口菜单。
+QCodexHub 是使用 Qt 6 和 C++17 开发的第三方桌面工具。你可以同时打开工作账号和个人账号，通过不同的托盘图标切换窗口，单独启动、隐藏、重启或退出一个实例。管理器使用已安装的 Codex 客户端，不修改客户端程序。
 
-Windows 版本使用 MSVC 2022 和 Qt 6.12 构建验证。macOS 版本使用 AppKit，仍需在 Mac 上验证构建和实际多开。
+<p align="center"><img src="docs/images/overview.png" width="710" alt="QCodexHub 的实例列表，展示模拟的 A、B 进程"></p>
+
+| 平台 | 集成方式 | 验证状态 |
+| --- | --- | --- |
+| Windows | Win32、WMI、系统托盘 | 已用 MSVC 2022 和 Qt 6.12 构建并实测双实例识别 |
+| macOS | AppKit、菜单栏 | 已实现，待 Mac 实机验证 |
 
 ## 使用
 
-1. 安装 Codex 桌面客户端。Windows 启动 `dist/bin/QCodexHub.exe`，保留同级 DLL、`qt.conf` 和 `dist/plugins`。macOS 构建产物为 `dist/QCodexHub.app`。
+1. 安装 Codex 桌面客户端，按下方说明[构建管理器](#构建与测试)。Windows 启动 `dist/bin/QCodexHub.exe`，保留同级 DLL、`qt.conf` 和 `dist/plugins`。macOS 构建产物为 `dist/QCodexHub.app`。
 2. 首次打开默认显示 A、B。已有实例会显示进程号，点击「显示窗口」可以切换，未运行时点击「启动」。首次启动新实例时在客户端内登录相应账号。
-3. 点击「配置」修改名称、切换托盘图标或选择 PNG、ICO、JPEG 图片。图标按原路径引用，文件失效时回退到字母图标。图标只在管理器和它创建的托盘菜单中生效。
-4. 点击「添加实例」选择尚未使用的字母。相同字母沿用原目录和登录状态。「从列表移除」保留数据和运行中的客户端，重新添加同一字母即可重新管理。默认实例 A 始终保留。
+3. 点击「配置」修改标识、显示名称、图标和托盘开关。点击「添加实例」时可以选择新目录，或重新关联先前用过的目录。
+4. 「从列表移除」会保留本地数据和正在运行的客户端。再次添加时选择原数据目录即可恢复关联。默认目录 A 始终保留。
 
 Windows 单击托盘图标可显示或启动实例，右键打开菜单。macOS 使用菜单栏图标。启用了可用的托盘图标时，关窗会隐藏管理器。选择「退出管理器」会让 Codex 继续运行。客户端自己的托盘图标仍可能存在。
 
+### 修改标识和名称
+
+<img src="docs/images/profile.png" width="460" alt="把 B 的标识改成 W1，名称设为工作账号，仍使用原来的 B 目录">
+
+- **实例标识**使用 1–4 位英文字母或数字，自动转为大写且不能重复。默认图标随标识更新。
+- **显示名称**最多 40 个字符，支持中文。默认名称会跟随标识更新，手动命名后可独立修改。
+- **自定义图标**支持 PNG、ICO、JPEG，按原路径引用，文件失效时回退到默认图标。图标只在管理器及其托盘中生效。
+
+例如，把 B 改成 `W1` 并命名为「工作账号」后，数据仍在 `~/.codex-profile-b`。改名不需要重启客户端。
+
 ## 数据位置
 
-| 实例 | Codex 数据 | 桌面端数据 |
+| 目录代号 | Codex 数据 | 桌面端数据 |
 | --- | --- | --- |
 | A | `~/.codex` | 客户端默认目录 |
 | B | `~/.codex-profile-b/home` | `~/.codex-profile-b/desktop` |
 | C 到 Z | 按字母使用相同规则 | 按字母使用相同规则 |
 
-管理器在 Qt 的 `AppConfigLocation` 中保存 `profiles.json`，可从「管理器配置目录」打开。文件仅记录版本、字母、名称、图标路径和托盘开关。管理器不复制凭据、聊天或记忆。
+管理器在 Qt 的 `AppConfigLocation` 中保存 `profiles.json`，可从「管理器配置目录」打开。文件记录版本、目录代号、可选标识、名称、图标路径和托盘开关。管理器不复制凭据、聊天或记忆。
+
+旧版设置可直接使用。`id` 是固定的目录代号，`identifier` 是可编辑的实例标识，缺省时沿用目录代号。`--status` 同时返回两者。
 
 副实例通过进程级的 `CODEX_HOME`、`CODEX_SQLITE_HOME`、`CODEX_ELECTRON_USER_DATA_PATH` 和 `--user-data-dir` 指定独立目录。在 Windows 上还会分别指定 `APPDATA` 和 `LOCALAPPDATA`。这套方案依赖客户端对这些参数的支持，升级后应重新核对。管理器启动副实例前会检查客户端资源中是否包含相关标识，检查通过仅表示发现了标识。
 
@@ -73,3 +97,9 @@ cmake --install build --prefix dist
 ```
 
 核心测试使用临时目录。界面测试使用模拟进程和离屏 Qt 平台，覆盖实例配置、图标、进程变更、取消退出和重启流程。它们不会控制本机正在运行的 Codex。
+
+## 参与项目
+
+欢迎通过 Issue 或 Pull Request 反馈改进。请先阅读[贡献指南](CONTRIBUTING.md)。涉及凭据、数据混用或误操作其他实例的问题，请参阅[安全报告指南](SECURITY.md)。
+
+QCodexHub 使用 [MIT 许可证](LICENSE)。Qt 和 Codex 各自适用其原有许可。本项目由社区独立维护，与 OpenAI 无隶属关系。

@@ -1,0 +1,29 @@
+name: Bug report / 问题反馈
+description: Report a reproducible issue / 报告可复现的问题
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Protect your data.** Do not post credentials, profile files, real account names, or raw logs.
+        请遮挡账号、用户名和本地路径。涉及凭据泄露或跨实例数据混用时，请先阅读仓库中的 SECURITY.md。
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment / 环境
+      description: Include OS, QCodexHub version or commit, and Codex version. For UI issues, include display scaling.
+      placeholder: Windows 11, 150%, QCodexHub 0.1.0, Codex …
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Use example identifiers such as A and B. Include whether the client was already running.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual behavior / 预期与实际结果
+    validations:
+      required: true

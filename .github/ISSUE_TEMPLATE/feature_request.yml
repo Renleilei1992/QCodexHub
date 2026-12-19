@@ -1,0 +1,17 @@
+name: Feature request / 功能建议
+description: Suggest an improvement / 提出使用场景和改进建议
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case / 使用场景
+      description: What are you trying to do, and on which platform?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior / 期望的操作方式
+      description: Describe how this should work for existing profiles and running clients.
+    validations:
+      required: true
