@@ -76,7 +76,7 @@ QString Platform::launch(const Launch &spec) {
     NSURL *url = [NSURL fileURLWithPath:spec.program.toNSString() isDirectory:YES];
     [NSWorkspace.sharedWorkspace openApplicationAtURL:url configuration:cfg
                                   completionHandler:^(NSRunningApplication *,NSError *err) {
-        if (err) NSLog(@"QCodexHub: %@",err.localizedDescription);
+        if (err) NSLog(@"QCodexHub: launch failed (%ld)",(long)err.code);
     }];
     return {};
 }

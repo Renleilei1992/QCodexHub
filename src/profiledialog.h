@@ -3,6 +3,8 @@
 #include <QDialog>
 
 class QCheckBox;
+class ConnectionEditor;
+class QTabWidget;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -12,12 +14,15 @@ class ProfileDialog : public QDialog {
 public:
     ProfileDialog(const Settings &settings, Profile initial, const QString &home, QWidget *parent);
     Profile profile() const;
+    SecretChanges changes() const;
     FolderState selectedFolder() const { return state; }
     ProfileSeed selectedDefaults() const;
 
 private:
     const Settings &settings;
     Profile draft;
+    QTabWidget *tabs;
+    ConnectionEditor *connectionEditor;
     FolderState state=FolderState::Existing;
     ProfileSeed defaults;
     QWidget *copyOptions=nullptr;

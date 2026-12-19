@@ -165,6 +165,14 @@ QString injectSecrets(Vault &vault,const QString &id,const Connection &c,QProces
     for (auto it=c.variables.cbegin();it!=c.variables.cend();++it) {
         if (!vault.read(vaultTarget(id,c,it.key()),value) || !validValue(value)) return vaultError();
         prepared.insert(it.key(),value);
+#ifndef Q_OS_WIN
+        // Proxy libraries disagree about case. Override both spellings from .env.
+        const auto upper=it.key().toUpper();
+        if (upper=="HTTP_PROXY" || upper=="HTTPS_PROXY" || upper=="ALL_PROXY" || upper=="NO_PROXY") {
+            prepared.insert(upper,value);
+            prepared.insert(upper.toLower(),value);
+        }
+#endif
     }
     env=prepared;
     return {};

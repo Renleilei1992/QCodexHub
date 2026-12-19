@@ -13,6 +13,9 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QTabWidget>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -112,7 +115,7 @@ private slots:
         QTimer::singleShot(0,[]{
             auto *dialog=qobject_cast<QDialog *>(QApplication::activeModalWidget());
             QVERIFY(dialog);
-            auto *ids=dialog->findChild<QComboBox *>();
+            auto *ids=dialog->findChild<QComboBox *>("dataFolder");
             auto *name=dialog->findChild<QLineEdit *>("displayName");
             auto *tray=dialog->findChild<QCheckBox *>();
             auto *save=findButton(*dialog,"添加");
@@ -161,7 +164,7 @@ private slots:
         QVERIFY(QDir().mkpath(Profile{"C",{}, {}}.base(home)));
         ProfileDialog dialog(defaults,{},home,nullptr);
         dialog.show();
-        auto *folders=dialog.findChild<QComboBox *>();
+        auto *folders=dialog.findChild<QComboBox *>("dataFolder");
         auto *proxy=dialog.findChild<QCheckBox *>("copyNetwork");
         auto *model=dialog.findChild<QCheckBox *>("copyPreferences");
         auto *mcp=dialog.findChild<QCheckBox *>("copyMcp");
@@ -185,10 +188,110 @@ private slots:
         dialog.reject();
         QVERIFY(!QFileInfo::exists(dialog.profile().base(home)));
     }
+    void connectionSettings() {
+        QTemporaryDir temp;
+        QVERIFY(createProfile(b,temp.path()).isEmpty());
+        Hub hub(temp.filePath("profiles.json"),pairSettings,language,temp.path());
+        ProfileDialog dialog(pairSettings,b,temp.path(),&hub);
+        dialog.show();
+        auto *tabs=dialog.findChild<QTabWidget *>();
+        auto *mode=dialog.findChild<QComboBox *>("loginMode");
+        auto *gateway=dialog.findChild<QLineEdit *>("gatewayUrl");
+        auto *key=dialog.findChild<QLineEdit *>("apiKey");
+        auto *model=dialog.findChild<QLineEdit *>("modelId");
+        auto *save=findButton(dialog,"保存");
+        QVERIFY(tabs && mode && gateway && key && model && save);
+        tabs->setCurrentIndex(1);
+        QCOMPARE(mode->count(),4);
+        QCOMPARE(mode->currentText(),"沿用现有配置");
+        mode->setCurrentIndex(int(LoginMode::ChatGPT));
+        QVERIFY(save->isEnabled() && !key->isVisible());
+        mode->setCurrentIndex(int(LoginMode::ApiKey));
+        QVERIFY(!save->isEnabled() && key->isVisible() && !gateway->isVisible());
+        key->setText("test-only");
+        QVERIFY(save->isEnabled());
+        mode->setCurrentIndex(int(LoginMode::Gateway));
+        QVERIFY(key->text().isEmpty());
+        gateway->setText("https://gateway.example.org/v1");
+        model->setText("demo-model");
+        QCOMPARE(key->echoMode(),QLineEdit::Password);
+        key->setText("test-only");
+        QVERIFY(save->isEnabled());
+        QCoreApplication::processEvents();
+        preview(dialog,"gateway");
+        tabs->setCurrentIndex(2);
+        dialog.findChild<QPushButton *>("addVariable")->click();
+        auto *name=dialog.findChild<QLineEdit *>("variableName");
+        auto *value=dialog.findChild<QLineEdit *>("variableValue");
+        QCOMPARE(value->echoMode(),QLineEdit::Password);
+        name->setText("CODEX_HOME");
+        value->setText("demo-value");
+        QVERIFY(!save->isEnabled());
+        name->setText("HTTPS_PROXY");
+        QVERIFY(save->isEnabled());
+        auto next=pairSettings;
+        next.profiles.last()=dialog.profile();
+        QString warning;
+        QVERIFY(saveConnections(temp.filePath("profiles.json"),temp.path(),pairSettings,next,"B",
+                                dialog.changes(),testStore,warning).isEmpty());
+        const auto updated=next.profiles.last();
+        QCOMPARE(testStore.items.size(),2);
+        ProfileDialog again(next,updated,temp.path(),&hub);
+        again.show();
+        again.findChild<QTabWidget *>()->setCurrentIndex(2);
+        QVERIFY(again.findChild<QLineEdit *>("variableValue")->text().isEmpty());
+        QVERIFY(again.findChild<QLineEdit *>("apiKey")->text().isEmpty());
+        QVERIFY(findButton(again,"保存")->isEnabled());
+        QCoreApplication::processEvents();
+        preview(again,"environment");
+        again.findChild<QLineEdit *>("gatewayUrl")->setText("https://other.example.org/v1");
+        QVERIFY(!findButton(again,"保存")->isEnabled());
+        QVERIFY(!again.findChild<QPushButton *>("testConnection")->isEnabled());
+        again.reject();
+        QCOMPARE(testStore.items.size(),2);
+        testStore.items.clear();
+    }
+    void modelListOnly() {
+        QTemporaryDir temp;
+        QVERIFY(language.select("en"));
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost,0));
+        const auto url=QString("http://127.0.0.1:%1/v1").arg(server.serverPort());
+        ProfileDialog dialog(pairSettings,b,temp.path(),nullptr);
+        dialog.show();
+        dialog.findChild<QTabWidget *>()->setCurrentIndex(1);
+        dialog.findChild<QComboBox *>("loginMode")->setCurrentIndex(int(LoginMode::Gateway));
+        dialog.findChild<QLineEdit *>("gatewayUrl")->setText(url);
+        dialog.findChild<QLineEdit *>("modelId")->setText("demo");
+        dialog.findChild<QLineEdit *>("apiKey")->setText("test-only");
+        auto *test=dialog.findChild<QPushButton *>("testConnection");
+        auto *result=dialog.findChild<QLabel *>("connectionResult");
+        for (int status : {200,302,401}) {
+            test->click();
+            QTRY_VERIFY(server.hasPendingConnections());
+            auto peer=server.nextPendingConnection();
+            QTRY_VERIFY(peer->peek(4096).contains("\r\n\r\n"));
+            const auto header=peer->readAll();
+            QVERIFY(header.startsWith("GET /v1/models HTTP/1.1\r\n"));
+            QVERIFY(header.toLower().contains("authorization: bearer test-only\r\n"));
+            QByteArray body=status==200 ? R"({"data":[{"id":"demo"}]})" : "test-only";
+            QByteArray response="HTTP/1.1 "+QByteArray::number(status)+" Test\r\nConnection: close\r\n";
+            if (status==302) response+="Location: /other\r\n";
+            peer->write(response+"Content-Type: application/json\r\nContent-Length: "+
+                        QByteArray::number(body.size())+"\r\n\r\n"+body);
+            peer->disconnectFromHost();
+            QTRY_VERIFY(test->isEnabled());
+            QVERIFY(!result->text().contains("test-only"));
+            QVERIFY(result->text().contains(status==200 ? "Inference was not tested" :
+                                            status==302 ? "Redirect blocked" : "HTTP 401"));
+            QVERIFY(!server.hasPendingConnections());
+        }
+    }
     void editProfile() {
         QTemporaryDir temp;
         const auto path=temp.filePath("profiles.json");
-        Hub hub(path,pairSettings,language);
+        setProcesses(101,202,temp.path());
+        Hub hub(path,pairSettings,language,temp.path());
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
         auto *configure=findButton(hub,"Codex B 配置");
@@ -200,7 +303,7 @@ private slots:
             auto *name=dialog->findChild<QLineEdit *>("displayName");
             auto *save=findButton(*dialog,"保存");
             QVERIFY(code && name && save);
-            QVERIFY(!dialog->findChild<QComboBox *>());
+            QVERIFY(!dialog->findChild<QComboBox *>("dataFolder"));
             QCOMPARE(code->text(),"B");
             code->setText("a");
             QVERIFY(!save->isEnabled());
@@ -329,7 +432,8 @@ private slots:
     void changeLanguage() {
         QTemporaryDir temp;
         auto path=temp.filePath("profiles.json");
-        Hub hub(path,pairSettings,language);
+        setProcesses(101,202,temp.path());
+        Hub hub(path,pairSettings,language,temp.path());
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
         auto *selector=hub.findChild<QPushButton *>("language");
@@ -367,6 +471,13 @@ private slots:
             identifier->setText("W1");
             name->setText("Work");
             preview(*dialog,"profile-en");
+            dialog->findChild<QTabWidget *>()->setCurrentIndex(1);
+            dialog->findChild<QComboBox *>("loginMode")->setCurrentIndex(int(LoginMode::Gateway));
+            dialog->findChild<QLineEdit *>("gatewayUrl")->setText("https://gateway.example.org/v1");
+            dialog->findChild<QLineEdit *>("modelId")->setText("demo-model");
+            dialog->findChild<QLineEdit *>("apiKey")->setText("test-only");
+            QCoreApplication::processEvents();
+            preview(*dialog,"gateway-en");
             dialog->reject();
         });
         edit->click();

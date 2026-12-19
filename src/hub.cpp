@@ -19,6 +19,10 @@
 #include <algorithm>
 
 namespace {
+bool needsClientCheck(const Profile &p) {
+    return !p.primary() || p.connection.usesKey() || !p.connection.variables.isEmpty();
+}
+
 QPushButton *button(const QString &text, const QString &kind = {}) {
     auto b = new QPushButton(text);
     b->setObjectName(kind);
@@ -58,6 +62,10 @@ QPushButton:disabled, QPushButton#primary:disabled, QPushButton#link:disabled {
  color:#8993aa; background:#f0f2f8; border-color:#e2e6ef;
 }
 QComboBox { padding-right:32px; }
+QTabWidget::pane { border:0; border-top:1px solid #d8deef; }
+QTabBar::tab { padding:9px 16px; color:#596582; border-bottom:2px solid transparent; }
+QTabBar::tab:selected { border-bottom-color:#4656d1; color:#3647c1; font-weight:600; }
+QTabBar::tab:hover { background:#e9edff; }
 QComboBox::drop-down { border:0; width:0; }
 QComboBox QAbstractItemView { color:#202941; background:white; selection-background-color:#e9edff; selection-color:#202941; }
 QMenu { background:white; padding:5px; border:1px solid #dfe4ef; }
@@ -374,12 +382,12 @@ void Hub::request(const Profile &p, Operation op, bool restart) {
                                   : tr("Quit %1 (profile %2, PID %3)?\nThis may interrupt active tasks.");
         if (!confirm(title,prompt.arg(p.name,p.identifier(),QString::number(id)))) return;
     }
-    if (!p.primary() && (!id || restart)) {
+    if (needsClientCheck(p) && (!id || restart)) {
         QString stamp;
         const auto error=checkClient(program,&stamp);
         if (!error.isEmpty()) { report(error); return; }
         if (stamp!=confirmedClient) {
-            const auto message=tr("The desktop app may ignore separate data folders. Check the account and workspace in each window before using it.\n\nContinue with this client for this session?\n%1");
+            const auto message=tr("Check the client path before sharing any saved keys or environment variables. Verify the account and workspace in each window. The client may ignore separate data folders.\n\nContinue with this client for this session?\n%1");
             if (!confirm(tr("Continue"),message.arg(QDir::toNativeSeparators(program)))) return;
             confirmedClient=stamp;
         }
@@ -417,7 +425,7 @@ void Hub::execute(const Profile &p, const Request &action) {
 }
 
 QString Hub::checkLaunch(const Profile &p) const {
-    if (!p.primary()) {
+    if (needsClientCheck(p)) {
         QString stamp;
         const auto error=checkClient(program,&stamp);
         if (!error.isEmpty()) return error;
@@ -517,5 +525,5 @@ void Hub::edit(const Profile &profile) {
     } else {
         for (auto &entry : next.profiles) if (entry.id==p.id) entry=p;
     }
-    persist(next,p.id);
+    persist(next,p.id,dialog.changes());
 }

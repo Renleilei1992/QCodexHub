@@ -1,4 +1,6 @@
 #include "profiledialog.h"
+#include "choicebox.h"
+#include "connectioneditor.h"
 #include "icons.h"
 #include <QCheckBox>
 #include <QComboBox>
@@ -10,45 +12,39 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QPainter>
+#include <QTabWidget>
 #include <QPushButton>
 #include <QStyle>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <utility>
 
-namespace {
-// Native combo-box arrows can draw a square frame over the rounded field.
-class DirectorySelector final : public QComboBox {
-    void paintEvent(QPaintEvent *event) override {
-        QComboBox::paintEvent(event);
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(QPen(QColor("#475775"),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-        painter.translate(width()-18,height()/2);
-        painter.drawPolyline(QPolygonF{{-4,-2},{0,2},{4,-2}});
-    }
-};
-}
-
 ProfileDialog::ProfileDialog(const Settings &value, Profile initial, const QString &home, QWidget *parent)
     : QDialog(parent), settings(value), draft(std::move(initial)) {
     const bool adding=draft.id.isEmpty();
     setWindowTitle(adding ? tr("Add profile") : tr("Edit profile"));
-    setMinimumWidth(460);
+    setMinimumWidth(510);
     auto layout=new QVBoxLayout(this);
     layout->setContentsMargins(22,20,22,20);
     layout->setSpacing(14);
+    tabs=new QTabWidget;
+    auto general=new QWidget;
+    auto details=new QVBoxLayout(general);
+    details->setContentsMargins(2,14,2,0);
+    details->setSpacing(12);
+    tabs->addTab(general,tr("Profile"));
+    layout->addWidget(tabs);
     auto form=new QFormLayout;
     form->setSpacing(12);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form->setRowWrapPolicy(QFormLayout::DontWrapRows);
-    layout->addLayout(form);
+    details->addLayout(form);
 
     // Only adding a profile can bind a directory. Editing never changes the key.
     QComboBox *directories=nullptr;
     if (adding) {
-        directories=new DirectorySelector;
+        directories=new ChoiceBox;
+        directories->setObjectName("dataFolder");
         int firstNew=-1;
         int firstExisting=-1;
         for (char ch='B';ch<='Z';++ch) {
@@ -123,7 +119,7 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, const QStri
         note->setObjectName("caption");
         note->setWordWrap(true);
         options->addWidget(note);
-        layout->addWidget(copyOptions);
+        details->addWidget(copyOptions);
     }
     if (!adding) {
         auto path=new QLabel(draft.home("~"));
@@ -132,6 +128,9 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, const QStri
         path->setToolTip(QDir::toNativeSeparators(draft.home(home)));
         form->addRow(tr("Data folder"),path);
     }
+    details->addStretch();
+    connectionEditor=new ConnectionEditor(tabs);
+    connectionEditor->load(draft,home);
     hint=new QLabel;
     hint->setWordWrap(true);
     layout->addWidget(hint);
@@ -147,6 +146,8 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, const QStri
     }
     connect(buttons,&QDialogButtonBox::rejected,this,&QDialog::reject);
     connect(buttons,&QDialogButtonBox::accepted,this,&QDialog::accept);
+    connect(connectionEditor,&ConnectionEditor::changed,this,&ProfileDialog::validate);
+    connect(tabs,&QTabWidget::currentChanged,this,&ProfileDialog::validate);
     autoName=draft.name=="Codex "+draft.identifier();
     connect(name,&QLineEdit::textEdited,this,[this]{autoName=false;});
     connect(name,&QLineEdit::textChanged,this,&ProfileDialog::validate);
@@ -164,11 +165,12 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, const QStri
         if (code!=identifier->text()) identifier->setText(code);
     });
     if (directories) {
-        connect(directories,&QComboBox::currentIndexChanged,this,[this,directories]{
+        connect(directories,&QComboBox::currentIndexChanged,this,[this,directories,home]{
             const bool suggested=identifier->text()==settings.suggestedIdentifier(draft.id);
             draft.id=directories->currentData().toString();
             state=FolderState(directories->currentData(Qt::UserRole+1).toInt());
             if (suggested) identifier->setText(settings.suggestedIdentifier(draft.id));
+            connectionEditor->load(draft,home);
             updateIcon();
             validate();
         });
@@ -196,6 +198,7 @@ void ProfileDialog::validate() {
     auto error=settings.identifierError(identifier->text().trimmed().toUpper(),draft.id);
     if (state==FolderState::Unavailable) error=tr("This folder is incomplete, linked or has invalid settings. Choose another folder.");
     if (error.isEmpty() && name->text().trimmed().isEmpty()) error=tr("Enter a display name.");
+    if (error.isEmpty()) error=connectionEditor->error();
     save->setEnabled(error.isEmpty());
     const QString kind=error.isEmpty() ? "caption" : "validationError";
     if (kind!=hint->objectName()) {
@@ -204,9 +207,9 @@ void ProfileDialog::validate() {
         hint->style()->polish(hint);
     }
     const auto guidance=copyOptions && state==FolderState::Existing ?
-        tr("Reconnect this folder without changing its settings or login.") :
+        tr("Use existing settings to keep this folder's current provider.") :
         tr("Use 1–4 letters or digits. Renaming keeps the same data folder.");
-    hint->setText(error.isEmpty() ? guidance : error);
+    hint->setText(error.isEmpty() ? (tabs->currentIndex()==0 ? guidance : QString{}) : error);
 }
 
 ProfileSeed ProfileDialog::selectedDefaults() const {
@@ -230,5 +233,10 @@ Profile ProfileDialog::profile() const {
     if (result.alias==result.id) result.alias.clear();
     result.name=name->text().trimmed();
     result.tray=tray->isChecked();
+    result.connection=connectionEditor->connection();
     return result;
+}
+
+SecretChanges ProfileDialog::changes() const {
+    return connectionEditor->changes();
 }

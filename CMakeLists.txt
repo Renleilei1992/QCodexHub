@@ -6,7 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
     add_compile_options(/utf-8 /permissive-)
 endif()
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent LinguistTools)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Network Concurrent LinguistTools)
 qt_standard_project_setup()
 include(CTest)
 add_library(hubcore STATIC src/profiles.cpp src/profiles.h src/profileconfig.cpp src/profileconfig.h)
@@ -16,13 +16,15 @@ target_include_directories(hubcore SYSTEM PRIVATE third_party/tomlplusplus)
 target_link_libraries(hubcore PUBLIC Qt6::Core)
 add_library(hubui STATIC src/hub.cpp src/hub.h src/icons.cpp src/icons.h
     src/language.cpp src/language.h
-    src/profiledialog.cpp src/profiledialog.h)
-target_link_libraries(hubui PUBLIC hubcore Qt6::Widgets Qt6::Concurrent)
+    src/profiledialog.cpp src/profiledialog.h src/choicebox.h
+    src/connectioneditor.cpp src/connectioneditor.h)
+target_link_libraries(hubui PUBLIC hubcore Qt6::Widgets Qt6::Network Qt6::Concurrent)
 qt_add_translations(hubui
     TS_FILES i18n/qcodexhub_zh_CN.ts
     SOURCES src/main.cpp src/profiles.cpp src/profileconfig.cpp src/connection.cpp src/managedconfig.cpp
             src/platform_win.cpp src/platform_mac.mm
             src/hub.cpp src/hub.h src/profiledialog.cpp src/profiledialog.h src/language.cpp
+            src/connectioneditor.cpp src/connectioneditor.h
     LUPDATE_OPTIONS -locations none)
 qt_add_executable(QCodexHub WIN32 MACOSX_BUNDLE src/main.cpp)
 target_link_libraries(QCodexHub PRIVATE hubui)
