@@ -1,5 +1,6 @@
 #include "hub.h"
 #include "icons.h"
+#include "language.h"
 #include "profiledialog.h"
 #include <QApplication>
 #include <QCloseEvent>
@@ -51,6 +52,9 @@ QPushButton#primary { background:#4154ce; color:white; border-color:#4154ce; fon
 QPushButton#primary:hover { background:#303fa9; }
 QPushButton#link { background:transparent; border-color:transparent; color:#4154bf; padding:6px 8px; }
 QPushButton#link:hover { background:#e7ebfa; }
+QPushButton#language { color:#4154bf; border:0; background:transparent; padding:7px 19px 7px 8px; }
+QPushButton#language:hover, QPushButton#language:pressed { background:#e7ebfa; }
+QPushButton#language::menu-indicator { subcontrol-position:right center; right:5px; }
 QPushButton:disabled, QPushButton#primary:disabled, QPushButton#link:disabled {
  color:#8993aa; background:#f0f2f8; border-color:#e2e6ef;
 }
@@ -59,6 +63,7 @@ QComboBox::drop-down { border:0; width:0; }
 QComboBox QAbstractItemView { color:#202941; background:white; selection-background-color:#e9edff; selection-color:#202941; }
 QMenu { background:white; padding:5px; border:1px solid #dfe4ef; }
 QMenu::item { padding:7px 25px 7px 12px; border-radius:5px; }
+QMenu#languages::item { padding-left:28px; }
 QMenu::item:selected { background:#e9edff; }
 QMenu::item:disabled { color:#8790a2; }
 QMenu::separator { height:1px; margin:5px; background:#e8eaf1; }
@@ -66,8 +71,8 @@ QLineEdit:focus, QComboBox:focus { border-color:#5363d4; }
 )";
 }
 
-Hub::Hub(const QString &settingsPath, Settings value)
-    : path(settingsPath),program(Platform::executable()),settings(std::move(value)) {
+Hub::Hub(const QString &settingsPath, Settings value, UiLanguage &uiLanguage)
+    : path(settingsPath),program(Platform::executable()),settings(std::move(value)),language(uiLanguage) {
     setObjectName("hub");
     setStyleSheet(hubStyle);
     setWindowTitle("QCodexHub");
@@ -85,12 +90,34 @@ Hub::Hub(const QString &settingsPath, Settings value)
     auto titles = new QVBoxLayout;
     titles->setSpacing(3);
     titles->addWidget(label("QCodexHub","heading"));
-    summary = label("正在查找实例…","caption");
+    summary = label({},"caption");
     summary->setWordWrap(true);
     titles->addWidget(summary);
-    bar->addLayout(titles);
-    bar->addStretch();
-    auto add = button("＋  添加实例","primary");
+    bar->addLayout(titles,1);
+    languageButton=button({},"language");
+    languageButton->setIcon(languageIcon());
+    languageButton->setIconSize(QSize(18,18));
+    auto languages=new QMenu(languageButton);
+    languages->setObjectName("languages");
+    for (const auto &code : {"system","zh_CN","en"}) {
+        auto entry=languages->addAction(QString::fromLatin1(code));
+        entry->setCheckable(true);
+        entry->setData(QString::fromLatin1(code));
+    }
+    connect(languages,&QMenu::triggered,this,[this](QAction *entry){
+        if (language.select(entry->data().toString())) {
+            notice->hide();
+            if (!snapshot.error.isEmpty()) {
+                snapshot.error=tr("Checking profiles…");
+                refresh();
+            }
+        } else report(tr("Could not save the language preference."));
+        retranslate();
+    });
+    languageButton->setMenu(languages);
+    bar->addWidget(languageButton);
+    bar->addSpacing(4);
+    add = button({},"primary");
     connect(add,&QPushButton::clicked,this,[this]{edit({});});
     bar->addWidget(add);
     main->addLayout(bar);
@@ -109,26 +136,58 @@ Hub::Hub(const QString &settingsPath, Settings value)
     scroll->setWidget(canvas);
     main->addWidget(scroll,1);
     auto footer = new QHBoxLayout;
-    auto refreshBtn = button("刷新","link");
+    refreshBtn = button({},"link");
     connect(refreshBtn,&QPushButton::clicked,this,[this]{notice->hide(); refresh();});
     footer->addWidget(refreshBtn);
-    auto folder = button("管理器配置目录","link");
+    folder = button({},"link");
     connect(folder,&QPushButton::clicked,this,[this]{
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
     });
     footer->addWidget(folder);
     footer->addStretch();
-    auto quit = button("退出管理器");
-    quit->setToolTip("保持所有 Codex 实例运行");
+    quit = button({});
     connect(quit,&QPushButton::clicked,this,&Hub::exitHub);
     footer->addWidget(quit);
     main->addLayout(footer);
-    snapshot.error="正在查找实例…";
+    snapshot.error=tr("Checking profiles…");
+    retranslate();
     rebuild();
     connect(&watcher,&QFutureWatcher<Snapshot>::finished,this,&Hub::receive);
     connect(&timer,&QTimer::timeout,this,&Hub::refresh);
     timer.start(4500);
     refresh();
+}
+
+void Hub::retranslate() {
+    const auto languageName=[](const QString &code) -> QString {
+        return code=="zh_CN" ? QStringLiteral("简体中文") : QStringLiteral("English");
+    };
+    languageButton->setText(languageName(language.current()));
+    languageButton->setAccessibleName(tr("Language"));
+    languageButton->setToolTip(tr("Language"));
+    for (auto *entry : languageButton->menu()->actions()) {
+        const auto code=entry->data().toString();
+        entry->setText(code=="system" ? tr("System default") : languageName(code));
+        entry->setChecked(code==language.preference());
+    }
+    add->setText(tr("＋  Add profile"));
+    refreshBtn->setText(tr("Refresh"));
+    folder->setText(tr("Settings folder"));
+    quit->setText(tr("Quit manager"));
+    quit->setToolTip(tr("Leave all Codex clients running"));
+    if (!cards) return;
+    for (const auto &p : settings.profiles) translateRow(p,rows.value(p.id));
+    render();
+}
+
+void Hub::translateRow(const Profile &p, const Row &row) {
+    row.location->setText(p.primary() ? tr("%1  ·  Default").arg(p.home("~")) : p.home("~"));
+    // Keep the action column aligned for both running and stopped profiles.
+    row.open->setMinimumWidth(qMax(98,row.open->fontMetrics().horizontalAdvance(tr("Show window"))+32));
+    row.open->setAccessibleName(tr("Launch or show %1").arg(p.name));
+    row.configure->setText(tr("Edit"));
+    row.configure->setAccessibleName(tr("Edit %1").arg(p.name));
+    row.more->setAccessibleName(tr("More actions for %1").arg(p.name));
 }
 
 void Hub::present() {
@@ -178,7 +237,7 @@ void Hub::receive() {
         if (action.pid==0 && current>0) pending.remove(p.id);
         else if (clock.elapsed()>=action.deadline || (action.pid>0 && current>0 && current!=action.pid)) {
             pending.remove(p.id);
-            report(p.name+" 的状态变化未确认，请检查客户端。");
+            report(tr("Could not confirm the status of %1. Check the client.").arg(p.name));
         } else if (action.pid>0 && current==0) {
             pending.remove(p.id);
             if (action.restart) start(p);
@@ -198,20 +257,20 @@ void Hub::render() {
         if (id>0) ++count;
         const auto wait=busy(p);
         QString state;
-        if (pending.contains(p.id)) state=pending[p.id].pid ? "等待退出…" : "启动中…";
-        else if (wait) state="正在核对进程…";
-        else if (id<0) state=snapshot.error.isEmpty() ? "匹配到多个进程" : "未确认";
-        else if (id>0) state=QString("运行中  ·  PID %1").arg(id);
-        else state="未运行";
+        if (pending.contains(p.id)) state=pending[p.id].pid ? tr("Waiting for exit…") : tr("Starting…");
+        else if (wait) state=tr("Checking process…");
+        else if (id<0) state=snapshot.error.isEmpty() ? tr("Multiple matches") : tr("Unknown");
+        else if (id>0) state=tr("Running  ·  PID %1").arg(id);
+        else state=tr("Not running");
         row.status->setText("●  "+state);
         row.status->setStyleSheet(QString("font-size:13px;color:%1;").arg(
             wait ? "#445ac8" : id>0 ? "#11825e" : "#68748b"));
-        row.open->setText(id>0 ? "显示窗口" : "启动");
+        row.open->setText(id>0 ? tr("Show window") : tr("Launch"));
         row.open->setEnabled(!wait && id>=0);
         if (row.tray) row.tray->setToolTip(p.identifier()+" · "+p.name+" · "+state);
     }
     summary->setText(snapshot.error.isEmpty() ?
-        QString("%1 个实例   /   %2 个运行中").arg(settings.profiles.size()).arg(count) : snapshot.error);
+        tr("%1 of %2 running").arg(count).arg(settings.profiles.size()) : snapshot.error);
 }
 
 void Hub::rebuild() {
@@ -246,21 +305,17 @@ void Hub::rebuild() {
         info->addWidget(name);
         auto status=label({},"caption");
         info->addWidget(status);
-        auto location=label(p.primary() ? "~/.codex  ·  默认" : "~/.codex-profile-"+p.id.toLower()+"/home","caption");
+        auto location=label({},"caption");
         location->setToolTip(QDir::toNativeSeparators(p.home(user())));
         info->addWidget(location);
         line->addLayout(info,1);
-        auto open=button("启动");
-        open->setAccessibleName(p.name+" 启动或显示");
-        open->setMinimumWidth(98);
+        auto open=button({});
         connect(open,&QPushButton::clicked,this,[this,p]{request(p,Operation::Show);});
         line->addWidget(open);
-        auto configure=button("配置","link");
-        configure->setAccessibleName(p.name+" 配置");
+        auto configure=button({},"link");
         connect(configure,&QPushButton::clicked,this,[this,p]{edit(p);});
         line->addWidget(configure);
         auto more=button("•••");
-        more->setAccessibleName(p.name+" 更多操作");
         connect(more,&QPushButton::clicked,this,[this,p,more]{
             QMenu menu(this);
             populate(&menu,p,false);
@@ -284,7 +339,9 @@ void Hub::rebuild() {
 #endif
             tray->show();
         }
-        rows.insert(p.id,{status,open,tray});
+        Row row{status,open,tray,location,configure,more};
+        translateRow(p,row);
+        rows.insert(p.id,row);
     }
     stack->addStretch(1);
     list->addWidget(cards);
@@ -295,20 +352,28 @@ bool Hub::busy(const Profile &p) const {
     return pending.contains(p.id) || verifying.contains(p.id) || queued.contains(p.id);
 }
 
+bool Hub::confirm(const QString &title, const QString &message) {
+    QMessageBox box(QMessageBox::Question,title,message,QMessageBox::Yes|QMessageBox::Cancel,this);
+    box.setTextFormat(Qt::PlainText);
+    box.button(QMessageBox::Yes)->setText(title);
+    box.button(QMessageBox::Cancel)->setText(tr("Cancel"));
+    box.setDefaultButton(QMessageBox::Cancel);
+    return box.exec()==QMessageBox::Yes;
+}
+
 void Hub::request(const Profile &p, Operation op, bool restart) {
     if (busy(p) || !rows.contains(p.id)) return;
     const auto id=pid(p);
     if (id<0 || (!id && op!=Operation::Show)) {
-        report(p.name+" 的进程未确认，请刷新后重试。");
+        report(tr("Could not verify the process for %1. Refresh and try again.").arg(p.name));
         refresh();
         return;
     }
     if (op==Operation::Quit) {
-        const QString action=restart ? "重启" : "退出";
-        const auto prompt=QString("确定要%1 %2（实例 %3，PID %4）吗？\n正在执行的任务可能会中断。")
-                          .arg(action,p.name,p.identifier(),QString::number(id));
-        if (QMessageBox::question(this,action+"实例",prompt,
-                                  QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes) return;
+        const auto title=restart ? tr("Restart profile") : tr("Quit profile");
+        const auto prompt=restart ? tr("Restart %1 (profile %2, PID %3)?\nThis may interrupt active tasks.")
+                                  : tr("Quit %1 (profile %2, PID %3)?\nThis may interrupt active tasks.");
+        if (!confirm(title,prompt.arg(p.name,p.identifier(),QString::number(id)))) return;
     }
     notice->hide();
     queued.insert(p.id,{id,op,restart});
@@ -318,7 +383,7 @@ void Hub::request(const Profile &p, Operation op, bool restart) {
 
 void Hub::execute(const Profile &p, const Request &action) {
     if (pid(p)!=action.pid) {
-        report(p.name+" 的进程状态已变化或无法确认，已取消操作。");
+        report(tr("Action canceled. The process for %1 changed or could not be verified.").arg(p.name));
         return;
     }
     if (!action.pid) {
@@ -329,7 +394,7 @@ void Hub::execute(const Profile &p, const Request &action) {
         auto error=checkClient(program);
         if (error.isEmpty()) error=prepareProfile(p,user());
         if (!error.isEmpty()) {
-            report(p.name+" 无法重启 · "+error);
+            report(tr("Could not restart %1. %2").arg(p.name,error));
             return;
         }
     }
@@ -344,7 +409,7 @@ void Hub::start(const Profile &p) {
     if (error.isEmpty()) error=prepareProfile(p,user());
     if (error.isEmpty()) error=Platform::launch(launchSpec(p,user(),program));
     if (error.isEmpty()) pending.insert(p.id,{0,false,clock.elapsed()+20000});
-    else report(p.name+" 启动失败 · "+error);
+    else report(tr("Could not launch %1. %2").arg(p.name,error));
 }
 
 void Hub::populate(QMenu *menu, const Profile &p, bool tray) {
@@ -355,32 +420,30 @@ void Hub::populate(QMenu *menu, const Profile &p, bool tray) {
         menu->addAction(p.identifier()+" · "+p.name+" · "+rows.value(p.id).status->text())->setEnabled(false);
         menu->addSeparator();
     }
-    menu->addAction(id>0 ? "显示窗口" : "启动实例",this,[this,p]{request(p,Operation::Show);})->setEnabled(ready);
-    menu->addAction("隐藏窗口",this,[this,p]{request(p,Operation::Hide);})->setEnabled(running);
-    menu->addAction("重启实例…",this,[this,p]{request(p,Operation::Quit,true);})->setEnabled(running);
-    menu->addAction("退出实例…",this,[this,p]{request(p,Operation::Quit);})->setEnabled(running);
+    menu->addAction(id>0 ? tr("Show window") : tr("Launch profile"),this,[this,p]{request(p,Operation::Show);})->setEnabled(ready);
+    menu->addAction(tr("Hide window"),this,[this,p]{request(p,Operation::Hide);})->setEnabled(running);
+    menu->addAction(tr("Restart profile…"),this,[this,p]{request(p,Operation::Quit,true);})->setEnabled(running);
+    menu->addAction(tr("Quit profile…"),this,[this,p]{request(p,Operation::Quit);})->setEnabled(running);
     menu->addSeparator();
     const auto open=[this,menu](const QString &title,const QString &file) {
         auto action=menu->addAction(title,this,[this,file]{
             if (!QDesktopServices::openUrl(QUrl::fromLocalFile(file)))
-                report("无法打开 "+QDir::toNativeSeparators(file));
+                report(tr("Could not open %1").arg(QDir::toNativeSeparators(file)));
         });
         action->setEnabled(QFileInfo::exists(file));
     };
-    open("打开数据目录",p.home(user()));
-    open("打开配置文件",p.home(user())+"/config.toml");
+    open(tr("Open data folder"),p.home(user()));
+    open(tr("Open configuration file"),p.home(user())+"/config.toml");
     if (tray) {
-        menu->addAction("配置实例…",this,[this,p]{present(); edit(p);});
+        menu->addAction(tr("Edit profile…"),this,[this,p]{present(); edit(p);});
         menu->addSeparator();
-        menu->addAction("打开管理器",this,&Hub::present);
-        menu->addAction("退出管理器",this,&Hub::exitHub);
+        menu->addAction(tr("Open manager"),this,&Hub::present);
+        menu->addAction(tr("Quit manager"),this,&Hub::exitHub);
     } else if (!p.primary()) {
         menu->addSeparator();
-        menu->addAction("从列表移除…",this,[this,p]{
-            if (QMessageBox::question(this,"移除实例",
-                QString("从列表中移除 %1（实例 %2）？\n保留所有数据和运行中的客户端。重新添加时选择目录 %3 即可恢复关联。")
-                    .arg(p.name,p.identifier(),p.id),
-                QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes || busy(p)) return;
+        menu->addAction(tr("Remove from list…"),this,[this,p]{
+            const auto prompt=tr("Remove %1 (profile %2) from the list?\nYour data and running client will be kept. Select folder %3 when adding the profile again.");
+            if (!confirm(tr("Remove profile"),prompt.arg(p.name,p.identifier(),p.id)) || busy(p)) return;
             auto next=settings;
             next.profiles.removeIf([&](const Profile &item){return item.id==p.id;});
             persist(next);
@@ -391,7 +454,7 @@ void Hub::populate(QMenu *menu, const Profile &p, bool tray) {
 bool Hub::persist(Settings next) {
     const auto error=next.save(path);
     if (!error.isEmpty()) {
-        report("无法保存管理器设置 · "+error);
+        report(tr("Could not save manager settings. %1").arg(error));
         return false;
     }
     settings=std::move(next);
@@ -403,7 +466,7 @@ bool Hub::persist(Settings next) {
 void Hub::edit(const Profile &profile) {
     const bool adding=profile.id.isEmpty();
     if (adding && rows.size()>=26) {
-        report("已使用全部 26 个实例目录。");
+        report(tr("All 26 profile folders are in use."));
         return;
     }
     ProfileDialog dialog(settings,profile,this);

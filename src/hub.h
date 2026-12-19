@@ -11,9 +11,11 @@ class QLabel;
 class QMenu;
 class QPushButton;
 class QVBoxLayout;
+class UiLanguage;
 class Hub : public QWidget {
+    Q_OBJECT
 public:
-    explicit Hub(const QString &settingsPath, Settings settings);
+    Hub(const QString &settingsPath, Settings settings, UiLanguage &language);
     void present();
     void refresh();
 protected:
@@ -23,11 +25,20 @@ private:
         QLabel *status;
         QPushButton *open;
         QSystemTrayIcon *tray;
+        QLabel *location;
+        QPushButton *configure;
+        QPushButton *more;
     };
     struct Request { qint64 pid; Operation operation; bool restart; };
     struct Pending { qint64 pid; bool restart; qint64 deadline; };
     QString path, program;
     Settings settings;
+    UiLanguage &language;
+    QPushButton *languageButton;
+    QPushButton *add;
+    QPushButton *refreshBtn;
+    QPushButton *folder;
+    QPushButton *quit;
     QHash<QString,Row> rows;
     QHash<QString,Request> queued, verifying;
     QHash<QString,Pending> pending;
@@ -42,6 +53,8 @@ private:
     bool quitting = false;
     bool scanning = false;
     void rebuild();
+    void retranslate();
+    void translateRow(const Profile &profile, const Row &row);
     void render();
     void receive();
     void edit(const Profile &profile);
@@ -50,6 +63,7 @@ private:
     bool busy(const Profile &p) const;
     void execute(const Profile &p, const Request &action);
     void start(const Profile &p);
+    bool confirm(const QString &title, const QString &message);
     void report(const QString &message);
     bool persist(Settings next);
     bool hasTray() const;

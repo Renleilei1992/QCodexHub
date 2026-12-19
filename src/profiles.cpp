@@ -1,4 +1,5 @@
 #include "profiles.h"
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -25,9 +26,9 @@ static bool validId(const QString &id) {
 
 QString Settings::identifierError(const QString &identifier, const QString &id) const {
     static const QRegularExpression format(R"(\A[A-Z0-9]{1,4}\z)");
-    if (!format.match(identifier).hasMatch()) return "请输入 1–4 位英文字母或数字";
+    if (!format.match(identifier).hasMatch()) return QCoreApplication::translate("Profiles","Enter 1–4 letters (A–Z) or digits.");
     for (const auto &other : profiles)
-        if (other.id != id && other.identifier() == identifier) return "该标识已被其他实例使用";
+        if (other.id != id && other.identifier() == identifier) return QCoreApplication::translate("Profiles","Another profile already uses this identifier.");
     return {};
 }
 
@@ -47,7 +48,7 @@ QString Settings::load(const QString &path) {
     if (!file.exists()) return {};
     if (!file.open(QIODevice::ReadOnly)) return file.errorString();
     const auto root = QJsonDocument::fromJson(file.readAll()).object();
-    if (root.value("version").toInt() != 1) return "设置文件格式或版本无效";
+    if (root.value("version").toInt() != 1) return QCoreApplication::translate("Profiles","Invalid settings file format or version.");
     Settings loaded{{}};
     for (const auto &value : root.value("profiles").toArray()) {
         const auto obj = value.toObject();
@@ -55,7 +56,7 @@ QString Settings::load(const QString &path) {
                   obj["icon"].toString(), obj["tray"].toBool(true)};
         if (obj.contains("identifier")) {
             p.alias = obj["identifier"].toString().trimmed().toUpper();
-            if (p.alias.isEmpty()) return "实例标识无效";
+            if (p.alias.isEmpty()) return QCoreApplication::translate("Profiles","Invalid profile identifier.");
         }
         loaded.profiles.append(p);
     }
@@ -69,12 +70,12 @@ QString Settings::validate() const {
     QSet<QString> ids;
     for (const auto &p : profiles) {
         if (!validId(p.id) || ids.contains(p.id) || p.name.trimmed().isEmpty() || p.name.size()>40)
-            return "实例目录或名称无效";
+            return QCoreApplication::translate("Profiles","Invalid profile folder or display name.");
         ids.insert(p.id);
         const auto error = identifierError(p.identifier(),p.id);
         if (!error.isEmpty()) return error;
     }
-    if (!ids.contains("A")) return "缺少默认数据目录";
+    if (!ids.contains("A")) return QCoreApplication::translate("Profiles","The default profile folder is missing.");
     return {};
 }
 
@@ -88,7 +89,7 @@ QString Settings::save(const QString &path) const {
         entries.append(entry);
     }
     const auto bytes = QJsonDocument(QJsonObject{{"version",1},{"profiles",entries}}).toJson();
-    if (!QDir().mkpath(QFileInfo(path).absolutePath())) return "无法创建设置目录";
+    if (!QDir().mkpath(QFileInfo(path).absolutePath())) return QCoreApplication::translate("Profiles","Could not create the settings folder.");
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
         return file.errorString();
@@ -103,18 +104,18 @@ QString checkClient(const QString &program) {
 #else
     QFile archive(QFileInfo(program).absolutePath()+"/resources/app.asar");
 #endif
-    if (!archive.open(QIODevice::ReadOnly)) return "无法读取客户端的 app.asar，已取消多实例启动。";
+    if (!archive.open(QIODevice::ReadOnly)) return QCoreApplication::translate("Profiles","Could not read the client's app.asar. Launch canceled.");
     const auto size=archive.size();
     const auto data=archive.map(0,size);
     if (data) {
         const QByteArrayView bytes(reinterpret_cast<const char *>(data),size);
         if (bytes.contains("CODEX_HOME") && bytes.contains("CODEX_ELECTRON_USER_DATA_PATH")) return {};
     }
-    return "无法确认客户端支持独立数据目录，已取消多实例启动。";
+    return QCoreApplication::translate("Profiles","Could not verify support for separate data folders. Launch canceled.");
 }
 
 QString prepareProfile(const Profile &p, const QString &user) {
-    if (!validId(p.id) || !QDir::isAbsolutePath(user)) return "实例路径无效";
+    if (!validId(p.id) || !QDir::isAbsolutePath(user)) return QCoreApplication::translate("Profiles","Invalid profile path.");
     if (p.primary()) return {};
     const auto root = p.base(user);
     const auto home = p.home(user);
@@ -126,20 +127,21 @@ QString prepareProfile(const Profile &p, const QString &user) {
     for (const auto &dir : dirs) {
         const QFileInfo fi(dir);
         if (fi.isSymLink() || fi.isJunction() || !QDir().mkpath(dir))
-            return "无法安全创建目录或目录为链接\n" + dir;
+            return QCoreApplication::translate("Profiles","Could not safely create the folder. Check for links or junctions.\n%1").arg(dir);
     }
     const QString path = home + "/config.toml";
-    if (QFileInfo(path).isSymLink()) return "不使用链接的配置文件";
+    if (QFileInfo(path).isSymLink()) return QCoreApplication::translate("Profiles","The configuration file must not be a symbolic link.");
     QFile config(path);
     if (!exists) {
         const QByteArray initial = "cli_auth_credentials_store = \"file\"\n"
                                    "mcp_oauth_credentials_store = \"file\"\n";
         if (!config.open(QIODevice::WriteOnly | QIODevice::NewOnly) ||
             config.write(initial) != initial.size() || !config.flush())
-            return "无法创建配置文件\n" + path;
+            return QCoreApplication::translate("Profiles","Could not create the configuration file.\n%1").arg(path);
         config.close();
     }
-    if (!config.open(QIODevice::ReadOnly)) return "已有实例缺少可读的 config.toml\n" + path;
+    if (!config.open(QIODevice::ReadOnly))
+        return QCoreApplication::translate("Profiles","This profile needs a readable config.toml.\n%1").arg(path);
     // Only inspect the two store selectors and a potential DB override. Never log contents.
     const auto content = QString::fromUtf8(config.readAll());
     // Table-local options and examples in multiline strings are not root settings.
@@ -149,10 +151,10 @@ QString prepareProfile(const Profile &p, const QString &user) {
     for (QString key : {"cli_auth_credentials_store","mcp_oauth_credentials_store"}) {
         const QRegularExpression check("(?m)^[ \\t]*" + key + R"([ \t]*=[ \t]*(?:"file"|'file')[ \t]*(?:#.*)?\r?$)");
         if (!check.match(rootOptions).hasMatch())
-            return "请在配置文件开头设置 " + key + " = \"file\"\n" + path;
+            return QCoreApplication::translate("Profiles","Set %1 = \"file\" at the top of the configuration file.\n%2").arg(key,path);
     }
     if (content.contains(QRegularExpression(R"((?m)^[ \t]*["']?sqlite_home["']?[ \t]*=)")))
-        return "配置包含 sqlite_home 覆盖，请先核对数据库位置\n" + path;
+        return QCoreApplication::translate("Profiles","Check the database location. The configuration overrides sqlite_home.\n%1").arg(path);
     return {};
 }
 

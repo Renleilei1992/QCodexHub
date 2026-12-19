@@ -8,6 +8,7 @@ class QLineEdit;
 class QPushButton;
 
 class ProfileDialog : public QDialog {
+    Q_OBJECT
 public:
     ProfileDialog(const Settings &settings, Profile initial, QWidget *parent);
     Profile profile() const;

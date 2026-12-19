@@ -54,3 +54,21 @@ QIcon badge(const Profile &p) {
 }
 
 QIcon appIcon() { return letterIcon("Q","#5469ef","#302486"); }
+
+QIcon languageIcon() {
+    QIcon icon;
+    for (int size : {18,24,27,36,54}) {
+        QPixmap pix(size,size);
+        pix.fill(Qt::transparent);
+        QPainter paint(&pix);
+        paint.setRenderHint(QPainter::Antialiasing);
+        paint.scale(size/18.,size/18.);
+        paint.setPen(QPen(QColor("#4154bf"),1.35));
+        paint.drawEllipse(QPointF(9,9),7.25,7.25);
+        paint.drawEllipse(QPointF(9,9),3.1,7.25);
+        paint.drawLine(QPointF(2,9),QPointF(16,9));
+        paint.end();
+        icon.addPixmap(pix);
+    }
+    return icon;
+}

@@ -34,7 +34,7 @@ class DirectorySelector final : public QComboBox {
 ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *parent)
     : QDialog(parent), settings(value), draft(std::move(initial)) {
     const bool adding=draft.id.isEmpty();
-    setWindowTitle(adding ? "添加实例" : "配置实例");
+    setWindowTitle(adding ? tr("Add profile") : tr("Edit profile"));
     setMinimumWidth(460);
     auto layout=new QVBoxLayout(this);
     layout->setContentsMargins(22,20,22,20);
@@ -55,9 +55,10 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *pa
                             [&](const Profile &p){return p.id==key;})) continue;
             Profile option{key,{},{}};
             const bool exists=QFileInfo::exists(option.base(QDir::homePath()));
-            directories->addItem(key+"  ·  "+option.home("~")+(exists ? "  (已有)" : "  (新建)"),key);
+            const auto state=exists ? tr("Existing") : tr("New");
+            directories->addItem(key+"  ·  "+option.home("~")+"  ("+state+")",key);
         }
-        form->addRow("数据目录",directories);
+        form->addRow(tr("Data folder"),directories);
         draft.id=directories->currentData().toString();
         draft.alias=settings.suggestedIdentifier(draft.id);
         draft.name="Codex "+draft.identifier();
@@ -65,28 +66,28 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *pa
 
     identifier=new QLineEdit(draft.identifier());
     identifier->setObjectName("identifier");
-    identifier->setPlaceholderText("1–4 位英文字母或数字");
-    form->addRow("实例标识",identifier);
+    identifier->setPlaceholderText(tr("1–4 letters or digits"));
+    form->addRow(tr("Identifier"),identifier);
     name=new QLineEdit(draft.name);
     name->setObjectName("displayName");
     name->setMaxLength(40);
-    name->setPlaceholderText("最多 40 个字符");
+    name->setPlaceholderText(tr("Up to 40 characters"));
     name->setClearButtonEnabled(true);
-    form->addRow("显示名称",name);
+    form->addRow(tr("Display name"),name);
 
     auto icons=new QHBoxLayout;
     preview=new QLabel;
     preview->setFixedSize(44,44);
-    auto choose=new QPushButton("选择图标…");
-    reset=new QPushButton("恢复默认");
+    auto choose=new QPushButton(tr("Choose icon…"));
+    reset=new QPushButton(tr("Reset icon"));
     reset->setObjectName("link");
     icons->addWidget(preview);
     icons->addSpacing(4);
     icons->addWidget(choose);
     icons->addWidget(reset);
     icons->addStretch();
-    form->addRow("图标",icons);
-    tray=new QCheckBox("显示独立托盘图标");
+    form->addRow(tr("Icon"),icons);
+    tray=new QCheckBox(tr("Show a separate tray icon"));
     tray->setChecked(draft.tray);
     form->addRow("",tray);
     if (!adding) {
@@ -94,15 +95,16 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *pa
         path->setObjectName("caption");
         path->setTextInteractionFlags(Qt::TextSelectableByMouse);
         path->setToolTip(QDir::toNativeSeparators(draft.home(QDir::homePath())));
-        form->addRow("数据目录",path);
+        form->addRow(tr("Data folder"),path);
     }
     hint=new QLabel;
+    hint->setWordWrap(true);
     layout->addWidget(hint);
     auto buttons=new QDialogButtonBox;
-    save=buttons->addButton(adding ? "添加" : "保存",QDialogButtonBox::AcceptRole);
+    save=buttons->addButton(adding ? tr("Add") : tr("Save"),QDialogButtonBox::AcceptRole);
     save->setObjectName("primary");
     save->setDefault(true);
-    buttons->addButton("取消",QDialogButtonBox::RejectRole);
+    buttons->addButton(tr("Cancel"),QDialogButtonBox::RejectRole);
     layout->addWidget(buttons);
     for (auto *button : findChildren<QPushButton *>()) {
         button->setCursor(Qt::PointingHandCursor);
@@ -136,11 +138,11 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *pa
         });
     }
     connect(choose,&QPushButton::clicked,this,[this]{
-        const auto file=QFileDialog::getOpenFileName(this,"选择实例图标",draft.icon,
-                                                     "图标或图片 (*.png *.ico *.jpg *.jpeg)");
+        const auto file=QFileDialog::getOpenFileName(this,tr("Choose a profile icon"),draft.icon,
+                                                     tr("Images (*.png *.ico *.jpg *.jpeg)"));
         if (file.isEmpty()) return;
         if (QIcon(file).pixmap(32,32).isNull()) {
-            QMessageBox::warning(this,"图标不可用","请选择可读取的图片文件。");
+            QMessageBox::warning(this,tr("Invalid icon"),tr("Choose a readable image file."));
             return;
         }
         draft.icon=file;
@@ -155,7 +157,7 @@ ProfileDialog::ProfileDialog(const Settings &value, Profile initial, QWidget *pa
 
 void ProfileDialog::validate() {
     auto error=settings.identifierError(identifier->text().trimmed().toUpper(),draft.id);
-    if (error.isEmpty() && name->text().trimmed().isEmpty()) error="请输入显示名称";
+    if (error.isEmpty() && name->text().trimmed().isEmpty()) error=tr("Enter a display name.");
     save->setEnabled(error.isEmpty());
     const QString kind=error.isEmpty() ? "caption" : "validationError";
     if (kind!=hint->objectName()) {
@@ -163,7 +165,7 @@ void ProfileDialog::validate() {
         hint->style()->unpolish(hint);
         hint->style()->polish(hint);
     }
-    hint->setText(error.isEmpty() ? "标识支持 1–4 位英文字母或数字，修改后数据目录不变。" : error);
+    hint->setText(error.isEmpty() ? tr("Use 1–4 letters or digits. Renaming keeps the same data folder.") : error);
 }
 
 void ProfileDialog::updateIcon() {

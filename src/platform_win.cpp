@@ -1,4 +1,5 @@
 #include "profiles.h"
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QProcess>
@@ -87,8 +88,8 @@ QString Platform::executable() {
 Snapshot Platform::scan(const QString &program) {
     const auto name = QFileInfo(program).fileName();
     if (!QFileInfo(program).isFile() || !name.contains(QRegularExpression("^(ChatGPT|Codex)\\.exe$",QRegularExpression::CaseInsensitiveOption)))
-        return {{}, "未找到 Codex，请检查安装路径或 QCODEXHUB_APP"};
-    const Snapshot fail{{}, "无法查询当前会话的 Codex 进程"};
+        return {{}, QCoreApplication::translate("Platform","Codex was not found. Check the installation path or QCODEXHUB_APP.")};
+    const Snapshot fail{{}, QCoreApplication::translate("Platform","Could not query Codex processes in this Windows session.")};
     ComInit init;
     if (FAILED(init.result) && init.result != RPC_E_CHANGED_MODE) return fail;
     IWbemLocator *locator = nullptr;
@@ -146,16 +147,16 @@ QString Platform::launch(const Launch &spec) {
 QString Platform::control(const QString &program, qint64 pid, Operation op) {
     const DWORD id=DWORD(pid);
     HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,id);
-    if (!process) return "进程已结束或不可访问";
+    if (!process) return QCoreApplication::translate("Platform","The process exited or is inaccessible.");
     std::unique_ptr<void,decltype(&CloseHandle)> holder(process,CloseHandle);
     wchar_t path[32768];
     DWORD length=32768;
     if (!QueryFullProcessImageNameW(process,0,path,&length) || !samePath(QString::fromWCharArray(path,length),program))
-        return "进程身份已变化，已取消操作";
+        return QCoreApplication::translate("Platform","Process identity changed. Action canceled.");
     Search search{id};
     EnumWindows(findWindow,reinterpret_cast<LPARAM>(&search));
     HWND w=search.best;
-    if (!w) return "没有找到可操作的主窗口，请通过原快捷方式唤起";
+    if (!w) return QCoreApplication::translate("Platform","No main window found. Open the client using its original shortcut.");
     if (op==Operation::Hide) {
         ShowWindowAsync(w,SW_HIDE);
         return {};
@@ -168,9 +169,9 @@ QString Platform::control(const QString &program, qint64 pid, Operation op) {
     GetWindowThreadProcessId(GetForegroundWindow(),&foregroundPid);
     if (foregroundPid!=id || GetForegroundWindow()!=w || !IsWindowEnabled(w) ||
         WaitForSingleObject(process,0)!=WAIT_TIMEOUT)
-        return "窗口焦点未确认。请在目标窗口中按 Ctrl+Q 退出";
+        return QCoreApplication::translate("Platform","Could not confirm window focus. Press Ctrl+Q in the target window to quit.");
     for (int vk : {VK_CONTROL,VK_MENU,VK_SHIFT,VK_LWIN,VK_RWIN,int('Q')})
-        if (GetAsyncKeyState(vk)&0x8000) return "请松开键盘后重试，或在目标窗口按 Ctrl+Q";
+        if (GetAsyncKeyState(vk)&0x8000) return QCoreApplication::translate("Platform","Release the keys and try again, or press Ctrl+Q in the target window.");
     INPUT keys[4]{};
     for (int i=0;i<4;++i) {
         keys[i].type=INPUT_KEYBOARD;
@@ -178,6 +179,6 @@ QString Platform::control(const QString &program, qint64 pid, Operation op) {
         if (i>=2) keys[i].ki.dwFlags=KEYEVENTF_KEYUP;
     }
     if (GetForegroundWindow()!=w || SendInput(4,keys,sizeof(INPUT))!=4)
-        return "无法请求退出，请在目标窗口按 Ctrl+Q";
+        return QCoreApplication::translate("Platform","Could not request an exit. Press Ctrl+Q in the target window.");
     return {};
 }

@@ -18,6 +18,8 @@ QCodexHub 是使用 Qt 6 和 C++17 开发的第三方桌面工具。你可以同
 
 ## 使用
 
+**切换语言**　点击主窗口右上角的地球图标，选择「简体中文」「English」或「跟随系统」。切换即时生效，下次启动会保留选择。初次启动默认跟随系统语言偏好，没有匹配项时使用英文。语言偏好保存在管理器配置目录的 `ui.ini`，不会修改实例名称、账号数据或 Codex 客户端语言。
+
 1. 安装 Codex 桌面客户端，按下方说明[构建管理器](#构建与测试)。Windows 启动 `dist/bin/QCodexHub.exe`，保留同级 DLL、`qt.conf` 和 `dist/plugins`。macOS 构建产物为 `dist/QCodexHub.app`。
 2. 首次打开默认显示 A、B。已有实例会显示进程号，点击「显示窗口」可以切换，未运行时点击「启动」。首次启动新实例时在客户端内登录相应账号。
 3. 点击「配置」修改标识、显示名称、图标和托盘开关。点击「添加实例」时可以选择新目录，或重新关联先前用过的目录。
@@ -70,7 +72,7 @@ mcp_oauth_credentials_store = "file"
 
 ## 构建与测试
 
-需要 CMake 3.22+、Qt 6.5+（Widgets、Concurrent、Test）和支持 C++17 的编译器。可用 Qt Creator 打开 `CMakeLists.txt`，也可在配置好相应 Qt 工具链的终端中构建。
+需要 CMake 3.22+、Qt 6.5+（Widgets、Concurrent、LinguistTools、Test）和支持 C++17 的编译器。可用 Qt Creator 打开 `CMakeLists.txt`，也可在配置好相应 Qt 工具链的终端中构建。译文随程序一起打包。
 
 ### Windows
 

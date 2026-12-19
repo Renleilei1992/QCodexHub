@@ -9,18 +9,19 @@
 
 QCodexHub is an independent Qt 6 and C++17 desktop manager. Run personal and work accounts side by side, switch windows from the system tray, and start, hide, restart or quit one instance at a time. It uses your installed Codex desktop app without patching it.
 
-<p align="center"><img src="docs/images/overview.png" width="710" alt="Two sample profiles with separate icons and simulated process IDs"></p>
+<p align="center"><img src="docs/images/overview-en.png" width="710" alt="Two sample profiles with separate icons and simulated process IDs"></p>
 
-The UI is currently in Simplified Chinese. Windows builds and process detection have been tested with MSVC 2022 and Qt 6.12. The macOS implementation uses AppKit and still needs validation on a Mac.
+The interface is available in English and Simplified Chinese. Windows builds and process detection have been tested with MSVC 2022 and Qt 6.12. The macOS implementation uses AppKit and still needs validation on a Mac.
 
 ## Getting started
 
 1. Install the Codex desktop app, then [build QCodexHub](#build). On Windows, launch `dist/bin/QCodexHub.exe` and keep the entire `dist` folder together. On macOS, open `dist/QCodexHub.app`.
-2. The manager starts with profiles A and B. Use **启动** to launch a profile or **显示窗口** to show its running window. Sign in to each account in its own client.
-3. Use **配置** to change a profile's identifier, display name, icon or tray visibility. **添加实例** associates another directory with the manager. Removing an entry keeps its data and running client intact. Select the same directory to add it back.
-4. Click a Windows tray icon to show or start the client. Right-click for more actions. On macOS use the menu bar. Closing the manager window hides it when tray icons are available. **退出管理器** quits the manager and leaves clients running.
+2. Use the globe in the top right to choose **English**, **简体中文** or **System default**. The change takes effect immediately. QCodexHub remembers your choice in `ui.ini` without changing the Codex client's language. On first launch, it follows the system's preferred languages and falls back to English.
+3. The manager starts with profiles A and B. Select **Launch** to start a profile or **Show window** to bring a running client forward. Sign in to each account in its own client.
+4. Use **Edit** to change a profile's identifier, display name, icon or tray visibility. **Add profile** associates another directory with the manager. Removing an entry keeps its data and running client intact. Select the same directory to add it back.
+5. Click a Windows tray icon to show or start the client. Right-click for more actions. On macOS use the menu bar. Closing the manager window hides it when tray icons are available. **Quit manager** leaves clients running.
 
-<img src="docs/images/profile.png" width="460" alt="Editing profile B to use the identifier W1 without changing its data directory">
+<img src="docs/images/profile-en.png" width="460" alt="Editing profile B to use the identifier W1 without changing its data directory">
 
 Identifiers accept 1–4 ASCII letters or digits and must be unique after uppercasing. Display names accept up to 40 characters. The default name and badge follow the identifier until customized. PNG, ICO and JPEG icons are referenced by path. If the file becomes unavailable, the default badge returns.
 
@@ -47,7 +48,7 @@ For a custom install, set `QCODEXHUB_APP` to the desktop executable on Windows o
 
 ## Build
 
-Use CMake 3.22+, Qt 6.5+ with Widgets, Concurrent and Test, and a C++17 compiler. Open `CMakeLists.txt` in Qt Creator or build from a terminal with the Qt tools on PATH. Use an x64 Visual Studio developer shell on Windows and Xcode command line tools on macOS.
+Use CMake 3.22+, Qt 6.5+ with Widgets, Concurrent, LinguistTools and Test, and a C++17 compiler. Translations are embedded at build time. Open `CMakeLists.txt` in Qt Creator or build from a terminal with the Qt tools on PATH. Use an x64 Visual Studio developer shell on Windows and Xcode command line tools on macOS.
 
 ```sh
 qt-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release

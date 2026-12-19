@@ -6,15 +6,21 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
     add_compile_options(/utf-8 /permissive-)
 endif()
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent LinguistTools)
 qt_standard_project_setup()
 include(CTest)
 add_library(hubcore STATIC src/profiles.cpp src/profiles.h)
 target_include_directories(hubcore PUBLIC src)
 target_link_libraries(hubcore PUBLIC Qt6::Core)
 add_library(hubui STATIC src/hub.cpp src/hub.h src/icons.cpp src/icons.h
+    src/language.cpp src/language.h
     src/profiledialog.cpp src/profiledialog.h)
 target_link_libraries(hubui PUBLIC hubcore Qt6::Widgets Qt6::Concurrent)
+qt_add_translations(hubui
+    TS_FILES i18n/qcodexhub_zh_CN.ts
+    SOURCES src/main.cpp src/profiles.cpp src/platform_win.cpp src/platform_mac.mm
+            src/hub.cpp src/hub.h src/profiledialog.cpp src/profiledialog.h src/language.cpp
+    LUPDATE_OPTIONS -locations none)
 qt_add_executable(QCodexHub WIN32 MACOSX_BUNDLE src/main.cpp)
 target_link_libraries(QCodexHub PRIVATE hubui)
 if(WIN32)

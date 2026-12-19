@@ -1,5 +1,6 @@
 #include "hub.h"
 #include "icons.h"
+#include "language.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -31,7 +32,7 @@ QPushButton *findButton(QWidget &parent,const QString &text) {
     return nullptr;
 }
 void chooseMenu(QWidget &parent, const QString &name, const QString &action, bool confirm) {
-    auto *more=findButton(parent,name+" 更多操作");
+    auto *more=findButton(parent,Hub::tr("More actions for %1").arg(name));
     QVERIFY(more);
     QTimer::singleShot(0,[action,confirm]{
         auto *menu=qobject_cast<QMenu *>(QApplication::activePopupWidget());
@@ -43,6 +44,8 @@ void chooseMenu(QWidget &parent, const QString &name, const QString &action, boo
             QTimer::singleShot(0,[confirm]{
                 auto *box=qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
                 QVERIFY(box);
+                QCOMPARE(box->button(QMessageBox::Yes)->text(),box->windowTitle());
+                QCOMPARE(box->button(QMessageBox::Cancel)->text(),Hub::tr("Cancel"));
                 box->button(confirm ? QMessageBox::Yes : QMessageBox::Cancel)->click();
             });
             item->trigger();
@@ -75,8 +78,11 @@ QString Platform::control(const QString &,qint64 pid,Operation op) {
 
 class UiTests : public QObject {
     Q_OBJECT
+    QTemporaryDir preferences;
+    UiLanguage language{preferences.filePath("ui.ini")};
 private slots:
     void init() {
+        QVERIFY(language.select("zh_CN"));
         starts=0;
         controls.clear();
         setProcesses(101,202);
@@ -84,7 +90,7 @@ private slots:
     void profiles() {
         QTemporaryDir temp;
         const auto path=temp.filePath("profiles.json");
-        Hub hub(path,{});
+        Hub hub(path,{},language);
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
         preview(hub,"overview");
@@ -126,7 +132,7 @@ private slots:
     void editProfile() {
         QTemporaryDir temp;
         const auto path=temp.filePath("profiles.json");
-        Hub hub(path,{});
+        Hub hub(path,{},language);
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
         auto *configure=findButton(hub,"Codex B 配置");
@@ -190,7 +196,7 @@ private slots:
     }
     void verifyTarget() {
         QTemporaryDir temp;
-        Hub hub(temp.filePath("settings.json"),{});
+        Hub hub(temp.filePath("settings.json"),{},language);
         hub.show();
         auto *show=findButton(hub,"Codex B 启动或显示");
         QVERIFY(show);
@@ -207,7 +213,7 @@ private slots:
     }
     void restart() {
         QTemporaryDir temp;
-        Hub hub(temp.filePath("settings.json"),{});
+        Hub hub(temp.filePath("settings.json"),{},language);
         hub.show();
         QTRY_VERIFY(findButton(hub,"显示窗口"));
         chooseMenu(hub,"Codex A","退出实例…",false);
@@ -224,6 +230,85 @@ private slots:
         hub.refresh();
         QTRY_VERIFY(findButton(hub,"Codex A 启动或显示")->isEnabled());
         QCOMPARE(starts,1);
+    }
+    void localeFallback() {
+        QCOMPARE(UiLanguage::resolve("system",{"zh-Hans-CN"}),"zh_CN");
+        QCOMPARE(UiLanguage::resolve("system",{"en-US","zh-CN"}),"en");
+        QCOMPARE(UiLanguage::resolve("system",{"fr-FR"}),"en");
+        QCOMPARE(UiLanguage::resolve("zh_CN",{"en-US"}),"zh_CN");
+        QCOMPARE(UiLanguage::resolve("en",{"zh-CN"}),"en");
+        QVERIFY(!language.select("invalid"));
+        QCOMPARE(language.preference(),"zh_CN");
+    }
+    void changeLanguage() {
+        QTemporaryDir temp;
+        auto path=temp.filePath("profiles.json");
+        Hub hub(path,{},language);
+        hub.show();
+        QTRY_VERIFY(findButton(hub,"显示窗口"));
+        auto *selector=hub.findChild<QPushButton *>("language");
+        QVERIFY(selector && selector->menu());
+        auto option=[selector](const QString &code) -> QAction * {
+            for (auto *entry : selector->menu()->actions())
+                if (entry->data().toString()==code) return entry;
+            return nullptr;
+        };
+        QVERIFY(option("zh_CN") && option("en") && option("system"));
+        QVERIFY(option("zh_CN")->isChecked());
+        option("en")->trigger();
+        QCOMPARE(language.current(),"en");
+        QVERIFY(option("en")->isChecked());
+        QCOMPARE(option("system")->text(),"System default");
+        QVERIFY(findButton(hub,"Show window"));
+        QVERIFY(findButton(hub,"Quit manager"));
+        QVERIFY(findButton(hub,"＋  Add profile"));
+        QCoreApplication::processEvents();
+        preview(hub,"overview-en");
+        auto *edit=findButton(hub,"Edit Codex B");
+        QVERIFY(edit);
+        QTimer::singleShot(0,[]{
+            auto *dialog=qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            QCOMPARE(dialog->windowTitle(),"Edit profile");
+            auto *identifier=dialog->findChild<QLineEdit *>("identifier");
+            auto *name=dialog->findChild<QLineEdit *>("displayName");
+            auto *save=findButton(*dialog,"Save");
+            QVERIFY(identifier && name && save && findButton(*dialog,"Cancel"));
+            identifier->setText("A");
+            QVERIFY(!save->isEnabled());
+            auto *error=dialog->findChild<QLabel *>("validationError");
+            QVERIFY(error && error->text().contains("already uses"));
+            identifier->setText("W1");
+            name->setText("Work");
+            preview(*dialog,"profile-en");
+            dialog->reject();
+        });
+        edit->click();
+        auto *more=findButton(hub,"More actions for Codex B");
+        QVERIFY(more);
+        QTimer::singleShot(0,[]{
+            auto *menu=qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            QVERIFY(menu);
+            menu->close();
+            QStringList entries;
+            for (auto *action : menu->actions()) entries.append(action->text());
+            QVERIFY(entries.contains("Restart profile…"));
+            QVERIFY(entries.contains("Open data folder"));
+            QVERIFY(entries.contains("Remove from list…"));
+        });
+        more->click();
+        chooseMenu(hub,"Codex B","Quit profile…",false);
+        UiLanguage restored(preferences.filePath("ui.ini"));
+        QCOMPARE(restored.preference(),"en");
+        option("zh_CN")->trigger();
+        QVERIFY(findButton(hub,"显示窗口"));
+        QVERIFY(findButton(hub,"Codex B 配置"));
+        QCOMPARE(option("system")->text(),"跟随系统");
+        option("system")->trigger();
+        QCOMPARE(language.preference(),"system");
+        QVERIFY(!QFileInfo::exists(path));
+        QVERIFY(controls.isEmpty());
+        QCOMPARE(starts,0);
     }
 };
 QTEST_MAIN(UiTests)

@@ -1,4 +1,5 @@
 #include "profiles.h"
+#include <QCoreApplication>
 #import <AppKit/AppKit.h>
 #include <QDir>
 #include <QFileInfo>
@@ -51,11 +52,11 @@ Snapshot Platform::scan(const QString &program) {
     @autoreleasepool {
         Snapshot result;
         if (!program.endsWith(".app") || !QFileInfo(program).isDir())
-            return {{}, "未找到 Codex.app，请使用 QCODEXHUB_APP 指定应用路径"};
+            return {{}, QCoreApplication::translate("Platform","Codex.app was not found. Set QCODEXHUB_APP to the app path.")};
         for (NSRunningApplication *app in NSWorkspace.sharedWorkspace.runningApplications) {
             if (!bundleMatches(app,program) || app.terminated) continue;
             QStringList args;
-            if (!arguments(app.processIdentifier,args)) return {{}, "无法确认正在运行的实例参数"};
+            if (!arguments(app.processIdentifier,args)) return {{}, QCoreApplication::translate("Platform","Could not verify launch arguments for the running client.")};
             result.instances.append(Instance{app.processIdentifier,args});
         }
         return result;
@@ -82,12 +83,12 @@ QString Platform::launch(const Launch &spec) {
 
 QString Platform::control(const QString &program, qint64 pid, Operation op) {
     NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid_t(pid)];
-    if (!app || !bundleMatches(app,program)) return "进程已退出或应用路径已变化";
+    if (!app || !bundleMatches(app,program)) return QCoreApplication::translate("Platform","The process exited or the app path changed.");
     BOOL ok = NO;
     switch (op) {
     case Operation::Hide: ok = [app hide]; break;
     case Operation::Show: [app unhide]; ok = [app activateWithOptions:NSApplicationActivateAllWindows]; break;
     case Operation::Quit: ok = [app terminate]; break;
     }
-    return ok ? QString{} : QStringLiteral("系统未接受窗口操作请求");
+    return ok ? QString{} : QCoreApplication::translate("Platform","macOS declined the window operation.");
 }
