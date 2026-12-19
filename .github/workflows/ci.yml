@@ -40,6 +40,8 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel 2
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+        shell: bash
+        run: bash scripts/ci-check.sh ctest --test-dir build -C Release --output-on-failure --no-tests=error
       - name: Check deployment
-        run: cmake --install build --config Release --prefix dist
+        shell: bash
+        run: bash scripts/ci-check.sh cmake --install build --config Release --prefix "$PWD/dist"

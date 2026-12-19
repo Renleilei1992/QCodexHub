@@ -49,11 +49,18 @@ set_target_properties(QCodexHub PROPERTIES
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
 install(TARGETS QCodexHub BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-set(deploy_options NO_TRANSLATIONS NO_COMPILER_RUNTIME)
 if(WIN32 AND Qt6_VERSION VERSION_GREATER_EQUAL 6.7)
-    list(APPEND deploy_options DEPLOY_TOOL_OPTIONS --no-opengl-sw --no-system-d3d-compiler)
+    # Pass each windeployqt flag as a distinct argument, including on Qt 6.8.
+    qt_generate_deploy_script(TARGET QCodexHub OUTPUT_SCRIPT deploy_script CONTENT "
+        qt6_deploy_runtime_dependencies(
+            EXECUTABLE \"$<TARGET_FILE:QCodexHub>\"
+            GENERATE_QT_CONF NO_TRANSLATIONS NO_COMPILER_RUNTIME
+            DEPLOY_TOOL_OPTIONS --no-opengl-sw --no-system-d3d-compiler)
+    ")
+else()
+    qt_generate_deploy_app_script(TARGET QCodexHub OUTPUT_SCRIPT deploy_script
+        NO_TRANSLATIONS NO_COMPILER_RUNTIME)
 endif()
-qt_generate_deploy_app_script(TARGET QCodexHub OUTPUT_SCRIPT deploy_script ${deploy_options})
 install(SCRIPT ${deploy_script})
 install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION .)
 install(FILES licenses/GPL-3.0-only.txt licenses/LGPL-3.0-only.txt
