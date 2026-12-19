@@ -16,6 +16,14 @@ QCodexHub 是使用 Qt 6 和 C++17 开发的第三方桌面工具。你可以同
 | Windows | Win32、WMI、系统托盘 | 已用 MSVC 2022 和 Qt 6.12 构建并实测双实例识别 |
 | macOS | AppKit、菜单栏 | 已实现，待 Mac 实机验证 |
 
+## 用途与免责声明
+
+QCodexHub 供同一用户在本机分别管理自己有权使用的工作账号和个人账号。请从官方渠道安装客户端，在各自窗口内登录，并遵守适用的 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/)、[企业服务协议](https://openai.com/policies/services-agreement/)和所在组织的规则。请勿用它共享凭据、运营号池、轮换账号规避额度或绕过访问控制。各账号的订阅和额度相互独立。
+
+这是独立的社区项目，与 OpenAI 无隶属关系，未经其赞助或背书。OpenAI 和 Codex 商标归各自权利人所有。项目不提供官方客户端、账号或订阅。上述使用说明不改变 [MIT 许可证](LICENSE) 授予的源码权利。
+
+软件按现状提供。客户端更新可能影响目录分离和窗口操作。所有实例共享当前系统用户的文件权限。首次使用和客户端更新后，请在登录或提交工作内容前核对窗口中的账号、工作区和数据位置。重要数据请先备份，涉及保密要求时请使用组织批准的隔离环境。
+
 ## 使用
 
 **切换语言**　点击主窗口右上角的地球图标，选择「简体中文」「English」或「跟随系统」。切换即时生效，下次启动会保留选择。初次启动默认跟随系统语言偏好，没有匹配项时使用英文。语言偏好保存在管理器配置目录的 `ui.ini`，不会修改实例名称、账号数据或 Codex 客户端语言。
@@ -76,12 +84,10 @@ mcp_oauth_credentials_store = "file"
 
 ### Windows
 
-在 VS 2022 x64 开发者 PowerShell 中运行，按本机安装位置调整 Qt 路径。
+在 VS 2022 x64 开发者 PowerShell 中运行。先将 CMake 和所选 Qt 套件的 `bin` 目录加入 PATH。
 
 ```powershell
-$qt = "C:/Qt/6.12.0/msvc2022_64"
-$env:Path = "$qt/bin;C:/Qt/Tools/CMake_64/bin;$env:Path"
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$qt"
+qt-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 cmake --install build --config Release --prefix dist

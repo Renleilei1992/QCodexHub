@@ -13,6 +13,14 @@ QCodexHub is an independent Qt 6 and C++17 desktop manager. Run personal and wor
 
 The interface is available in English and Simplified Chinese. Windows builds and process detection have been tested with MSVC 2022 and Qt 6.12. The macOS implementation uses AppKit and still needs validation on a Mac.
 
+## Intended use and disclaimer
+
+Use QCodexHub on your own desktop to manage personal and work accounts you are authorized to use. Install the official client separately and sign in within each window. Follow the applicable [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/), [Services Agreement](https://openai.com/policies/services-agreement/) and your organization's policies. Do not share credentials, pool accounts, rotate accounts to evade limits or bypass access controls. Each account keeps its own subscription and limits.
+
+This independent community project has no affiliation with, sponsorship from or endorsement by OpenAI. OpenAI and Codex are trademarks of their respective owners. The project supplies no client, accounts or subscriptions. This guidance leaves the rights granted by the [MIT license](LICENSE) unchanged.
+
+The software is provided as is. Client updates can affect profile separation and window controls. All profiles share the same OS permissions. On first use and after updates, verify the account, workspace and data location before signing in or submitting work. Back up important data and use an organization-approved isolation environment for sensitive work.
+
 ## Getting started
 
 1. Install the Codex desktop app, then [build QCodexHub](#build). On Windows, launch `dist/bin/QCodexHub.exe` and keep the entire `dist` folder together. On macOS, open `dist/QCodexHub.app`.

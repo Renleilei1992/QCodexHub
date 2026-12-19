@@ -86,7 +86,7 @@ private slots:
         auto third=launchSpec(c,user,"app",env);
         QCOMPARE(QDir::fromNativeSeparators(third.env.value("APPDATA")),c.base(user)+"/Roaming");
         QCOMPARE(QDir::fromNativeSeparators(third.env.value("LOCALAPPDATA")),c.base(user)+"/Local");
-        env.insert("APPDATA","D:\\Redirected\\Roaming");
+        env.insert("APPDATA",QDir::toNativeSeparators(dir.filePath("Redirected/Roaming")));
         QCOMPARE(launchSpec(a,user,"app",env).env.value("APPDATA"),env.value("APPDATA"));
 #endif
         QCOMPARE(second.env.value("PATH"),"original");

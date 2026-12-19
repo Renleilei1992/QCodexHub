@@ -2,6 +2,7 @@
 /cmake-build-*/
 /out/
 /dist/
+/artifacts/
 /.cache/
 .qt/
 CMakeFiles/
@@ -38,7 +39,13 @@ CMakeUserPresets.json
 .codex-profile-*/
 profiles.json
 manager.lock
+ui.ini
+status-*.json
 auth.json
+credentials.json
+sessions/
+archived_sessions/
+history.jsonl
 config.toml
 *.sqlite
 *.sqlite-shm
@@ -49,3 +56,5 @@ config.toml
 *.pfx
 *.p12
 *.key
+*.pem
+*.mobileprovision
